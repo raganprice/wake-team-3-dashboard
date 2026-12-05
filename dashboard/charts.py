@@ -130,15 +130,17 @@ def ranked_bar(
     highlight: str | None = None,
     top: int = 10,
     labels: str | None = None,
+    smallest: bool = False,
 ) -> go.Figure:
     """Items ranked by size: horizontal bars, largest at the top.
 
     The highlighted item (the largest, unless named) gets the accent color;
     the rest stay neutral. Each bar carries its value, so the chart needs no
     axis numbers or gridlines. `labels` names a column of ready-written bar
-    labels, for figures such as signed changes ("+$0.030").
+    labels, for figures such as signed changes ("+$0.030"). `smallest` ranks
+    the lowest values instead, lowest at the top (such as the weakest scores).
     """
-    data = df.nlargest(top, value)
+    data = df.nsmallest(top, value) if smallest else df.nlargest(top, value)
     focus = highlight if highlight is not None else data.iloc[0][label]
     colors = [ACCENT if item == focus else NEUTRAL for item in data[label]]
     d3 = _D3[_kind(kind, data[value].abs().max())]
@@ -154,7 +156,8 @@ def ranked_bar(
         cliponaxis=False,
         hovertemplate="%{y}: %{text}<extra></extra>",
     )
-    fig.update_yaxes(categoryorder="total ascending", title=None)
+    order = "total descending" if smallest else "total ascending"  # first item at the top
+    fig.update_yaxes(categoryorder=order, title=None)
     fig.update_xaxes(visible=False, rangemode="tozero")
     low, high = min(data[value].min(), 0), max(data[value].max(), 0)
     if low < 0:  # leave room for the labels outside bars that point left

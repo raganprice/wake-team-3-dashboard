@@ -18,7 +18,8 @@ st.set_page_config(page_title="Meridian Power fuel procurement", layout="wide")
 # or too slow (queries stop at 30 seconds).
 DATA_UNAVAILABLE = "We can't reach the data right now. Try again in a minute."
 
-SCREENS = ["1 Where the money goes", "2 Gas vs. coal, and prices", "3 Suppliers"]
+SCREENS = ["1 Where the money goes", "2 Gas vs. coal, and prices", "3 Suppliers",
+           "5 Fuel cost vs. customer prices"]
 
 FIRST_YEAR = 2015
 LAST_FULL_YEAR = 2024  # 2025 is partial (Jan–Nov, preliminary)
@@ -139,6 +140,32 @@ def load_supply_at_risk(year, state, fuel):
 @st.cache_data(ttl=600)
 def load_single_supplier(year, state, fuel):
     return metrics.single_supplier_by_fuel(db.get_engine(), year, state, fuel)
+
+
+@st.cache_data(ttl=600)
+def load_customer_price(start, end, customer_class, national):
+    return metrics.customer_price(db.get_engine(), start, end, customer_class, national)
+
+
+@st.cache_data(ttl=600)
+def load_indexed_change(start, end, customer_class, national):
+    return metrics.indexed_change(db.get_engine(), start, end, customer_class, national)
+
+
+@st.cache_data(ttl=600)
+def load_co_movement(start, end, customer_class):
+    return metrics.co_movement(db.get_engine(), start, end, customer_class)
+
+
+@st.cache_data(ttl=600)
+def load_fall_together(start, end, customer_class):
+    return metrics.fall_together(db.get_engine(), start, end, customer_class)
+
+
+@st.cache_data(ttl=600)
+def load_revenue_left_out(year, state):
+    note = metrics.limitations_note(db.get_engine(), year, state)
+    return note[note["line"] == "customer_revenue"].iloc[0]
 
 
 # ---------------------------------------------------------------- helpers
@@ -932,6 +959,285 @@ def screen_suppliers() -> None:
     )
 
 
+# ---------------------------------------------------------------- Screen 5
+
+# Customer class filter: the name a viewer sees -> retail_sales.customer_class.
+CLASSES = {"All": None, "Residential": "residential",
+           "Commercial": "commercial", "Industrial": "industrial"}
+NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+FUEL_LINE, PRICE_LINE = "Fuel cost", "Customer price"
+
+
+def per_mwh(value) -> str:
+    """A customer price per MWh to the cent: "$124.58"."""
+    return f"${float(value):,.2f}"
+
+
+def percent_change(end, start) -> str:
+    return f"{float(end) / float(start) - 1:+.1%}"
+
+
+def index_line(value) -> str:
+    return charts.fmt(value, "index")
+
+
+def score(value) -> str:
+    return charts.fmt(value, "score")
+
+
+def up_or_down(index: float) -> str:
+    """An index (start year = 100) as a change in words: "up 21.4%"."""
+    return f"{'up' if index >= 100 else 'down'} {abs(index - 100):.1f}%"
+
+
+def ordinal(n: int) -> str:
+    """1st, 2nd, 3rd, 20th."""
+    end = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{end}"
+
+
+def marked(name: str, chosen: str | None) -> str:
+    """A table's state, marked when it is the one chosen in the sidebar."""
+    return f"{name} ◀ selected" if name == chosen else name
+
+
+def rose_or_fell(change: float) -> str:
+    return "rose" if change >= 0 else "fell"
+
+
+def fall_rate(falls: pd.DataFrame, state: str | None) -> tuple[int, int, float | None]:
+    """Years customer price also fell, years fuel cost fell, and their ratio (None if
+    fuel cost never fell), for one state or for all states added up."""
+    if state:
+        falls = falls[falls["state"] == state]
+    fell, both = int(falls["fuel_falls"].sum()), int(falls["both_fall"].sum())
+    return both, fell, (both / fell if fell else None)
+
+
+def screen_fuel_vs_price() -> None:
+    start = int(st.sidebar.selectbox("Start year", TREND_YEARS, index=0, key="s5_start"))
+    end = int(st.sidebar.selectbox("End year", TREND_YEARS, index=len(TREND_YEARS) - 1,
+                                   key="s5_end"))
+    choice = st.sidebar.selectbox("State", ["All"] + load_states(), key="s5_state")
+    class_choice = st.sidebar.selectbox("Customer class", list(CLASSES), key="s5_class")
+    state = None if choice == "All" else choice
+    cls = CLASSES[class_choice]
+    if start >= end:
+        st.info("Pick an end year after the start year to see how fuel cost and prices moved.")
+        return
+
+    by_state = load_indexed_change(start, end, cls, False)
+    scores = load_co_movement(start, end, cls)
+    falls = load_fall_together(start, end, cls)
+    customer_states = set(load_customer_price(start, end, cls, False)["state"])
+    def in_words(where):
+        return f"{start}–{end}, {where}" + (
+            f", {class_choice.lower()} customers" if cls else ", all customer classes")
+    filters = in_words(state or "all states")
+
+    # The two lines: one state's index, or the middle state's in each year.
+    if state:
+        rows = by_state[by_state["state"] == state].set_index("year")
+        if rows.empty:
+            charts.nothing_to_show(f"{state}: it lacks fuel cost or customer price "
+                                   f"in some year {start}–{end}")
+            return
+        lines = rows[["fuel_index", "price_index"]]
+        fuel_start, fuel_end = rows["fuel_cost"][start], rows["fuel_cost"][end]
+        price_start, price_end = rows["customer_price"][start], rows["customer_price"][end]
+        whose = state
+    else:
+        if by_state.empty:
+            charts.nothing_to_show(filters)
+            return
+        lines = by_state.groupby("year")[["fuel_index", "price_index"]].median()
+        nation = load_indexed_change(start, end, cls, True).set_index("year")
+        fuel_start, fuel_end = nation["fuel_cost"][start], nation["fuel_cost"][end]
+        prices = load_customer_price(start, end, cls, True).set_index("year")["price"]
+        price_start, price_end = prices[start], prices[end]
+        whose = f"the middle state of the {by_state['state'].nunique()}"
+    fuel_idx, price_idx = lines["fuel_index"][end], lines["price_index"][end]
+
+    scored = scores.dropna(subset=["correlation"])
+    together = int((scored["correlation"] > 0).sum())
+    both, fell, rate = fall_rate(falls, state)
+
+    # The takeaway.
+    price_pct, fuel_pct = percent_change(price_end, price_start), percent_change(fuel_end, fuel_start)
+    # A team rule of thumb, not from spec.md: a gap of more than 5 points in the
+    # two changes since the start year reads as "moved apart".
+    gap = abs((price_end / price_start) - (fuel_end / fuel_start))
+    apart = "have moved apart" if gap > 0.05 else "have moved roughly in step"
+    where = f" in {state}" if state else ""
+    charts.takeaway(
+        f"Customer prices{where} {rose_or_fell(price_end - price_start)} {price_pct.lstrip('+-')} "
+        f"since {start} while fuel cost {rose_or_fell(fuel_end - fuel_start)} "
+        f"{fuel_pct.lstrip('+-')}; the two {apart} (association only).")
+    st.caption(charts.safe(
+        f"Average customer price went from {per_mwh(price_start)} to {per_mwh(price_end)} "
+        f"per MWh ({price_pct}); blended fuel cost from {per_mmbtu(fuel_start)} to "
+        f"{per_mmbtu(fuel_end)} per MMBtu ({fuel_pct}). {filters}. These show that the two "
+        "move together or apart, not that one causes the other: association only."))
+
+    # The change leads each price tile's comparison line, so its arrow points the way
+    # the price moved; count tiles carry their comparison in the label (no arrow).
+    average = f" ({state})" if state else " (national average)"
+    tiles = [
+        {"label": f"Customer price per MWh{average}", "value": per_mwh(price_end),
+         "kind": "text", "delta": f"{price_pct} vs {per_mwh(price_start)} in {start}"},
+        {"label": f"Fuel cost per MMBtu{average}", "value": per_mmbtu(fuel_end),
+         "kind": "text", "delta": f"{fuel_pct} vs {per_mmbtu(fuel_start)} in {start}"},
+    ]
+    if rate is not None:
+        tiles.append({"label": f"Fell together ({both} of {fell} fuel-cost falls)",
+                      "value": percent(rate), "kind": "text"})
+    if state:
+        mine = scored[scored["state"] == state]["correlation"]
+        if len(mine):
+            tiles.append({"label": "Move-together score (-1 to 1)",
+                          "value": score(mine.iloc[0]), "kind": "text"})
+    else:
+        tiles.append({"label": "States that move together (positive score)", "kind": "text",
+                      "value": f"{together} of {len(scored)}"})
+    charts.kpi_row(tiles)
+
+    index_chart(lines, fuel_idx, price_idx, state, whose, start, filters)
+    # The ranking and the fall-together table compare all states; a chosen state is marked.
+    move_together(scored, scores, start, end, in_words("all states"), state)
+    fall_together_section(falls, start, end, in_words("all states"), state)
+
+    charts.missing_data(fuel_price_left_out(customer_states, set(scores["state"]),
+                                            set(by_state["state"]), start, end, state))
+    charts.change_box(fuel_price_change(price_idx, fuel_idx, rate, whose, start))
+
+
+def fuel_price_left_out(customer_states, fuel_states, complete, start, end, state) -> str:
+    """Screen 5's missing-data line: the states the lines and scores leave out, and why."""
+    no_fuel = sorted(customer_states - fuel_states)
+    incomplete = sorted((customer_states & fuel_states) - complete)
+    revenue = load_revenue_left_out(end, state)
+    parts = []
+    if no_fuel:
+        parts.append(f"{listed(no_fuel)} {'has' if len(no_fuel) == 1 else 'have'} customer "
+                     "data but no fuel data")
+    if incomplete:
+        parts.append(f"{listed(incomplete)} {'lacks' if len(incomplete) == 1 else 'lack'} "
+                     f"fuel cost or customer price in some year {start}–{end}")
+    parts.append("these are left out of the lines, scores and rates")
+    if revenue["known"] and revenue["share"] > 0:
+        parts.append(f"customer prices use bundled service only, leaving out about "
+                     f"{percent(revenue['share'])} of all customer revenue in {end}")
+    parts.append("no 2025, because customer data ends in 2024")
+    return "; ".join(parts) + "."
+
+
+def fuel_price_change(price_idx, fuel_idx, rate, whose, start) -> str:
+    """Screen 5's "What we'd change & why", built from the figures shown above it.
+
+    The advice follows the figures: when customer prices outran fuel cost, fuel
+    is not the explanation; when fuel cost rose as much or more, it may be part
+    of it (association only).
+    """
+    changes = (f"in {whose}, customer prices are {up_or_down(price_idx)} since {start} "
+               f"against {up_or_down(fuel_idx)} for fuel cost")
+    falls = ""
+    if rate is not None:
+        only = "only " if rate < 0.5 else ""
+        falls = f", and when fuel cost fell, customer prices fell {only}{percent(rate)} of the time"
+    if price_idx > fuel_idx:
+        return f"don't point to fuel when explaining price rises: {changes}{falls}."
+    return (f"fuel cost may explain part of the price change here, but check other costs "
+            f"before saying so (association only): {changes}{falls}.")
+
+
+def index_chart(lines, fuel_idx, price_idx, state, whose, start, filters) -> None:
+    """Q13: fuel cost and customer price as an index, start year = 100."""
+    median = "" if state else (" with both measures in every year (the middle state is "
+                               "the median, taken year by year)")
+    charts.headline(
+        f"In {whose}, the customer price index reached {index_line(price_idx)} against "
+        f"{index_line(fuel_idx)} for fuel cost",
+        f"Index, {start} = 100, for {whose}{median}. {filters}.")
+    long = (lines.rename(columns={"fuel_index": FUEL_LINE, "price_index": PRICE_LINE})
+            .reset_index().melt(id_vars="year", var_name="line", value_name="index"))
+    charts.show(charts.trend_line(long, "year", "index", kind="index", series="line",
+                                  highlight=PRICE_LINE))
+
+
+def move_together(scored, scores, start, end, filters, state=None) -> None:
+    """Q14: the states whose fuel cost and customer price move most and least together."""
+    changes = end - start
+    many = NUMBER_WORDS[changes] if changes < len(NUMBER_WORDS) else str(changes)
+    ranked = scored.sort_values("correlation", ascending=False)
+    top, bottom = list(ranked["state"][:3]), list(ranked["state"][::-1][:3])
+    charts.headline(
+        f"{listed(top)} move together most; {listed(bottom)} least",
+        f"Correlation of yearly changes in fuel cost and customer price, {filters} "
+        f"(indicative: {many} yearly changes per state). 1 means they always move together, "
+        "-1 always opposite.")
+    corr = scored["correlation"]
+    st.markdown(
+        f"{int((corr > 0).sum())} of {len(scored)} states move together (a positive score); "
+        f"{int((corr >= 0.5).sum())} score 0.5 or higher; {int((corr < 0).sum())} have a "
+        "negative score (they tend to move in opposite directions).")
+    if state in set(ranked["state"]):
+        place = list(ranked["state"]).index(state) + 1
+        mine = ranked.loc[ranked["state"] == state, "correlation"].iloc[0]
+        st.markdown(f"**{state} scores {score(mine)}, {ordinal(place)} of {len(ranked)} "
+                    "states.**")
+    elif state:
+        st.markdown(f"**{state} can't be scored** for these years.")
+    written = scored.assign(label=[score(v) for v in scored["correlation"]])
+    left, right = st.columns(2)
+    with left:
+        st.caption("Move together most")
+        charts.show(charts.ranked_bar(written, "state", "correlation", kind="score",
+                                      top=5, labels="label", highlight=state))
+    with right:
+        st.caption("Move together least")
+        charts.show(charts.ranked_bar(written, "state", "correlation", kind="score",
+                                      top=5, labels="label", highlight=state, smallest=True))
+    with st.expander(f"All {len(scored)} scored states"):
+        table({"State": [marked(s, state) for s in ranked["state"]],
+               "Score": [score(v) for v in ranked["correlation"]],
+               "Yearly changes": ranked["changes"]})
+    unscored = sorted(scores.loc[scores["correlation"].isna(), "state"])
+    if unscored:
+        st.caption(f"Can't be scored (a year of fuel cost or customer price missing, or no "
+                   f"change to compare): {listed(unscored)}.")
+
+
+def fall_together_section(falls, start, end, filters, state=None) -> None:
+    """Q15: when fuel cost fell, did customer price fall too? By state."""
+    both, fell, rate = fall_rate(falls, None)
+    if rate is None:
+        return
+    lower = falls[falls["fuel_lower"]]
+    higher = int(lower["price_higher"].sum())
+    charts.headline(
+        f"When fuel cost fell, customer price also fell {percent(rate)} of the time",
+        f"In {both} of {fell} state-years where fuel cost fell, customer price also fell "
+        f"({percent(rate)}), {filters}. Customer price was higher in {end} than {start} in "
+        f"{higher} of the {len(lower)} states whose fuel cost was lower.")
+    if state:
+        own_both, own_fell, own_rate = fall_rate(falls, state)
+        st.markdown(f"**In {state}, customer price also fell in {own_both} of {own_fell} "
+                    f"years fuel cost fell ({percent(own_rate)}).**" if own_rate is not None
+                    else f"**{state}: fuel cost never fell in these years, or it isn't "
+                    "in the table.**")
+    rows = falls.sort_values(["rate", "state"], ascending=[False, True])
+    table({
+        "State": [marked(s, state) for s in rows["state"]],
+        "Years fuel cost fell": rows["fuel_falls"],
+        "Customer price also fell": rows["both_fall"],
+        "Fall-together rate": ["—" if pd.isna(v) else percent(v) for v in rows["rate"]],
+        f"Fuel cost, {end} vs {start}": ["lower" if v else "higher or same"
+                                         for v in rows["fuel_lower"]],
+        f"Customer price, {end} vs {start}": ["higher" if v else "lower or same"
+                                              for v in rows["price_higher"]],
+    })
+
+
 # ---------------------------------------------------------------- page
 
 # The first query also opens the connection: if either fails, say so plainly
@@ -943,6 +1249,7 @@ except Exception:
     st.error(DATA_UNAVAILABLE)
     st.stop()
 
-PAGES = dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers]))
+PAGES = dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers,
+                              screen_fuel_vs_price]))
 choice = st.sidebar.radio("Screen", SCREENS, key="screen")
 PAGES[choice]()

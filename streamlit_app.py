@@ -19,7 +19,8 @@ st.set_page_config(page_title="Meridian Power fuel procurement", layout="wide")
 DATA_UNAVAILABLE = "We can't reach the data right now. Try again in a minute."
 
 SCREENS = ["1 Where the money goes", "2 Gas vs. coal, and prices", "3 Suppliers",
-           "4 Contract vs. spot", "5 Fuel cost vs. customer prices"]
+           "4 Contract vs. spot", "5 Fuel cost vs. customer prices",
+           "6 Do the numbers tie out"]
 
 FIRST_YEAR = 2015
 LAST_FULL_YEAR = 2024  # 2025 is partial (Jan–Nov, preliminary)
@@ -186,6 +187,21 @@ def load_fall_together(start, end, customer_class):
 def load_revenue_left_out(year, state):
     note = metrics.limitations_note(db.get_engine(), year, state)
     return note[note["line"] == "customer_revenue"].iloc[0]
+
+
+@st.cache_data(ttl=600)
+def load_total_to_check(year, state, fuel):
+    return metrics.total_to_check(db.get_engine(), year, state, fuel)
+
+
+@st.cache_data(ttl=600)
+def load_bridge_lines(year, state, fuel):
+    return metrics.bridge_lines(db.get_engine(), year, state, fuel)
+
+
+@st.cache_data(ttl=600)
+def load_limitations(year, state, fuel):
+    return metrics.limitations_note(db.get_engine(), year, state, fuel)
 
 
 # ---------------------------------------------------------------- helpers
@@ -1710,6 +1726,155 @@ def fall_together_section(falls, start, end, filters, state=None) -> None:
     })
 
 
+# ---------------------------------------------------------------- Screen 6
+
+
+def dollars(value: float, unit: str = "") -> str:
+    """A tie-out amount: billions to three decimals, millions to one, else whole dollars.
+
+    `unit` "M" keeps an amount of a billion or more in millions ($2,769.2M).
+    """
+    if abs(value) >= 1e6:
+        return charts.exact(value, "money", unit or ("B" if abs(value) >= 1e9 else "M"))
+    return f"{'-' if value <= -0.5 else ''}${abs(value):,.0f}"
+
+
+def bridge_section(lines: pd.DataFrame, gaps: pd.DataFrame, estimate: str, words: str) -> None:
+    """Q17: what could explain a difference from Finance's figure."""
+    unpriced = lines.loc["unpriced", "deliveries"]
+    charts.headline(
+        f"Unpriced deliveries would add about {estimate} (estimate) to the total" if unpriced
+        else "Every delivery in this selection reports a cost",
+        f"Known reasons the dashboard total could differ from Finance's, {words}. "
+        f"The {metrics.PARTIAL_YEAR} line is always January to November {metrics.PARTIAL_YEAR}. "
+        "Lines can overlap, so don't add them together.")
+    inside = []
+    for key, line in lines.iterrows():
+        if line["in_total"]:
+            inside.append("Yes, already in the total")
+        elif key == "part_year_2025":
+            inside.append("No: kept out of full-year totals")
+        else:
+            inside.append("No: would add to the total")
+    amounts = {key: dollars(line["amount"]) for key, line in lines.iterrows()}
+    amounts["unpriced"] = f"about {estimate} (estimate)"
+    # Unattributed deliveries with none priced have an unknown spend, which is not $0.
+    unattributed = gaps.loc["unattributed"]
+    if unattributed["known"] and pd.isna(unattributed["amount"]):
+        amounts["unattributed"] = metrics.CANNOT_BE_KNOWN
+    table({
+        "Bridge line": lines["label"].tolist(),
+        "Deliveries": [f"{n:,}" for n in lines["deliveries"]],
+        "Energy (MMBtu)": [energy(v) if v >= 1e5 else f"{v:,.0f}" for v in lines["mmbtu"]],
+        "Amount": [amounts[key] for key in lines.index],
+        "In the dashboard total?": inside,
+    })
+    st.caption("Tolling agreements are included in total spend and shown as a third group in "
+               "the fuel-level contract-vs-spot comparison (screen 4), but stay outside the "
+               "same-plant comparisons.")
+
+
+def unpriced_headline(gaps: pd.DataFrame) -> str:
+    """The fuel with the largest unpriced share, and a ceiling for all the others."""
+    rows = gaps[gaps.index.str.startswith("unpriced_") & gaps["known"]]
+    if rows.empty:
+        return "The unpriced share by fuel cannot be known for this selection"
+    rows = rows.sort_values("share", ascending=False)
+    if rows["share"].iloc[0] == 0:
+        return "No energy in this selection lacks a cost"
+    name = FUEL_NAME[rows.index[0].removeprefix("unpriced_")]
+    lead = f"{name} is {percent(rows['share'].iloc[0])} unpriced"
+    if len(rows) == 1:
+        return lead
+    return f"{lead}; every other fuel is under {int(rows['share'].iloc[1] * 100) + 1}%"
+
+
+def gap_amount(key: str, gap: pd.Series) -> str:
+    """One limitations line's figure in words, or "cannot be known"."""
+    if not gap["known"]:
+        return metrics.CANNOT_BE_KNOWN
+    if key == "customer_revenue":
+        return (f"about {percent(gap['share'])} of customer revenue "
+                f"({charts.fmt(gap['amount'], 'money')} of {charts.fmt(gap['total'], 'money')})")
+    share = f"{percent(gap['share'])} of energy"
+    if key != "unattributed":
+        return f"{share} ({energy(gap['mmbtu'])} MMBtu)"
+    if pd.isna(gap["amount"]):
+        return f"{share}; {gap['note']}"
+    return f"{dollars(gap['amount'])} of spend, {share}"
+
+
+def screens_text(screens: list[int]) -> str:
+    return "1–6" if len(screens) == 6 else ", ".join(str(n) for n in screens)
+
+
+def gaps_section(gaps: pd.DataFrame, words: str) -> None:
+    """Q18: what can't be known, and which screens it affects."""
+    charts.headline(unpriced_headline(gaps),
+                    f"What can't be known from the data, and which screens it affects, {words}.")
+    table({
+        "Gap": gaps["label"].tolist(),
+        "Amount": [gap_amount(key, gap) for key, gap in gaps.iterrows()],
+        "Screens affected": [screens_text(v) for v in gaps["screens"]],
+    })
+
+
+def screen_tie_out() -> None:
+    year, state, fuel, words = year_state_fuel("s6")
+    totals = load_total_to_check(year, state, fuel)
+    total = totals[totals["year"].isna()].iloc[0]
+    lines = load_bridge_lines(year, state, fuel).set_index("line")
+    gaps = load_limitations(year, state, fuel).set_index("line")
+    unpriced = lines.loc["unpriced"]
+    spend = dollars(total["spend"])
+    estimate = dollars(total["unpriced_estimate"], "M")
+    all_in = dollars(total["all_in"])
+    # The Unattributed row's total is all energy in the selection: unknown means none.
+    bought = gaps.loc["unattributed", "total"]
+
+    if not gaps.loc["unattributed", "known"]:
+        charts.takeaway(f"The dashboard's {words} fuel spend is {spend}: no deliveries match")
+        st.warning(metrics.FINANCE_NOTE)
+        charts.change_box(f"widen the filters; {words} has {spend} of fuel spend to check.")
+        return
+
+    if not unpriced["deliveries"]:
+        charts.takeaway(f"The dashboard's {words} fuel spend is {spend}; every delivery "
+                        "in it reports a cost")
+    elif unpriced["mmbtu"] >= bought:
+        charts.takeaway(f"No cost was reported for {words}; its deliveries are worth about "
+                        f"{estimate} (estimate)")
+    else:
+        charts.takeaway(f"The dashboard's {words} fuel spend is {spend}; deliveries with no "
+                        f"cost reported would add about {estimate} (estimate)")
+
+    unattributed = gaps.loc["unattributed"]
+    known_spend = not pd.isna(unattributed["amount"])
+    charts.kpi_row([
+        {"label": "Dashboard total", "kind": "text", "value": spend,
+         "delta": "reported costs only", "arrow": "off"},
+        {"label": "All-in total (estimate)", "kind": "text", "value": all_in,
+         "delta": f"estimate: adds {estimate} to the total", "arrow": "off"},
+        {"label": "Unpriced deliveries (estimate)", "kind": "text", "value": estimate,
+         "delta": f"{deliveries(int(unpriced['deliveries']))} with no cost", "arrow": "off"},
+        {"label": "Unattributed supplier spend", "kind": "text",
+         "value": dollars(unattributed["amount"]) if known_spend else metrics.CANNOT_BE_KNOWN,
+         "delta": f"{percent(unattributed['share'])} of energy bought", "arrow": "off"},
+    ])
+
+    charts.headline(f"Compare {spend} with Finance's figure for the same scope",
+                    f"Sum of reported cost over priced deliveries, {words}.")
+    st.warning(metrics.FINANCE_NOTE)
+
+    bridge_section(lines, gaps, estimate, words)
+    gaps_section(gaps, words)
+
+    charts.missing_data("covered in full above.")
+    first = (f"start with the unpriced deliveries (about {estimate}, estimate)"
+             if unpriced["deliveries"] else "start with the bridge lines above")
+    charts.change_box(f"check {spend} against Finance before the review; if it differs, {first}.")
+
+
 # ---------------------------------------------------------------- page
 
 # The first query also opens the connection: if either fails, say so plainly
@@ -1722,6 +1887,6 @@ except Exception:
     st.stop()
 
 PAGES = dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers,
-                           screen_contract, screen_fuel_vs_price]))
+                           screen_contract, screen_fuel_vs_price, screen_tie_out]))
 choice = st.sidebar.radio("Screen", SCREENS, key="screen")
 PAGES[choice]()

@@ -364,7 +364,7 @@ def contract_vs_spot(engine: sqlalchemy.Engine, start_year: int, end_year: int,
     """M3 by contract kind: cost per MMBtu on contract, spot and tolling, by fuel and year.
 
     Contract = codes C and NC, spot = S, tolling = T, anything else 'unknown'.
-    Columns: year, fuel, kind, price, priced_mmbtu, deliveries (all),
+    Columns: year, fuel, kind, price, priced_mmbtu, mmbtu (all deliveries), deliveries (all),
     priced_deliveries. Price is empty when a group has no priced energy.
     """
     return read_sql(
@@ -380,6 +380,7 @@ def contract_vs_spot(engine: sqlalchemy.Engine, start_year: int, end_year: int,
                     THEN fuel_received_units * fuel_mmbtu_per_unit END), 0))::float8 AS price,
                COALESCE(SUM(CASE WHEN total_fuel_cost IS NOT NULL
                     THEN fuel_received_units * fuel_mmbtu_per_unit END), 0)::float8 AS priced_mmbtu,
+               COALESCE(SUM(fuel_received_units * fuel_mmbtu_per_unit), 0)::float8 AS mmbtu,
                COUNT(*)::int AS deliveries,
                COUNT(total_fuel_cost)::int AS priced_deliveries
         FROM fuel_receipt

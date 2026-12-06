@@ -69,19 +69,47 @@ CONTROL_ROOM_CSS = """
 }
 .cr-lamp { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%;
   background: #F5A623; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); margin-right: .5rem; }
-/* The sidebar menu as a breaker panel: the screen on view has its lamp lit. */
-[data-testid="stSidebar"] [role="radiogroup"] { gap: .35rem; }
+/* The sidebar menu as a breaker panel: a screwed-down housing, one breaker
+   per screen, the screen on view switched ON with its lever up and lit. */
+[data-testid="stSidebar"] [data-testid="stRadio"] > label { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] {
+  position: relative; gap: .4rem; padding: 2.1rem .7rem 1rem;
+  border: 1px solid #33425C; border-radius: 6px;
+  background:
+    radial-gradient(circle at 10px 10px, #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at 10px calc(100% - 10px), #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #5C6B82 2.5px, transparent 3.5px),
+    linear-gradient(180deg, #1B2538, #121A2B);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.45); }
+[data-testid="stSidebar"] [role="radiogroup"]::before {
+  content: "MAIN PANEL · MERIDIAN POWER"; position: absolute; top: .7rem; left: 0; right: 0;
+  text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: .68rem;
+  letter-spacing: .16em; color: #8A99B2; }
 [data-testid="stSidebar"] [role="radiogroup"] > label {
-  background: #131D31; border: 1px solid #22304A; border-radius: 4px;
-  padding: .45rem .6rem; margin: 0; width: 100%;
-  font-family: 'IBM Plex Mono', monospace; font-size: .85rem; }
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child {
-  width: .55rem; height: .55rem; min-width: .55rem; border-radius: 50%;
-  background: #3A4A66 !important; border: none !important; box-shadow: none; }
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child > div { display: none; }
+  display: flex; align-items: center; gap: .6rem; width: 100%; margin: 0;
+  padding: .45rem .6rem; background: #0E1626; border: 1px solid #22304A; border-radius: 3px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
+  font-family: 'IBM Plex Mono', monospace; font-size: .8rem; }
+[data-testid="stSidebar"] [role="radiogroup"] > label::after {
+  content: "OFF"; margin-left: auto; padding-left: .4rem; font-size: .66rem;
+  letter-spacing: .12em; color: #5C6B82; }
 [data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
   border-color: #F5A623; background: #1A2238; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked)::after {
+  content: "ON"; color: #F5A623; text-shadow: 0 0 6px rgba(245,166,35,.6); }
+/* The breaker switch: a slot with a lever, down when off, up and lit when on. */
+[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child {
+  display: flex !important; flex-direction: column; justify-content: flex-end;
+  width: .8rem !important; min-width: .8rem; height: 1.35rem !important;
+  margin: 0 !important; padding: 2px; border-radius: 2px !important;
+  background: #070C16 !important; border: 1px solid #3A4A66 !important; box-shadow: none !important; }
+[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child > div {
+  display: block !important; width: 100% !important; height: 45% !important;
+  border-radius: 1px !important; background: #5C6B82 !important; transform: none !important; }
 [data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) > div:first-child {
+  justify-content: flex-start; border-color: #F5A623 !important; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) > div:first-child > div {
   background: #F5A623 !important; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); }
 /* "What we'd change & why": an action panel with an amber edge. */
 [class*="st-key-cr_action"] [data-testid="stAlertContainer"] {

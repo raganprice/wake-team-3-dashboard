@@ -676,6 +676,10 @@ def _yearly_changes(engine: sqlalchemy.Engine, start_year: int, end_year: int,
     return levels, changes
 
 
+# With two yearly changes every correlation is forced to 1 or -1 (spec M16).
+MIN_SCORED_CHANGES = 3
+
+
 def co_movement(engine: sqlalchemy.Engine, start_year: int, end_year: int,
                 customer_class: str | None = None) -> pd.DataFrame:
     """M16: how closely fuel cost and customer price move together, by state.
@@ -683,7 +687,8 @@ def co_movement(engine: sqlalchemy.Engine, start_year: int, end_year: int,
     For each state, the correlation of yearly percentage changes in fuel cost
     (M3, all fuels) and customer price (M10, bundled service). A state is
     scored only when both measures exist in every year from start_year to
-    end_year (2015-2024 gives nine changes: "indicative"); otherwise its
+    end_year and those years give at least MIN_SCORED_CHANGES yearly changes
+    (2015-2024 gives nine: "indicative"); otherwise its
     correlation is blank and it is listed as unscored. `customer_class`
     applies to customer price only.
     Columns: state, changes (yearly changes with both measures), correlation.
@@ -693,7 +698,8 @@ def co_movement(engine: sqlalchemy.Engine, start_year: int, end_year: int,
     rows = []
     for s in ch["fuel"].index:
         pair = pd.DataFrame({"f": ch["fuel"].loc[s], "c": ch["price"].loc[s]}).dropna()
-        corr = pair["f"].corr(pair["c"]) if len(pair) == full else float("nan")
+        enough = len(pair) == full and full >= MIN_SCORED_CHANGES
+        corr = pair["f"].corr(pair["c"]) if enough else float("nan")
         rows.append({"state": s, "changes": len(pair), "correlation": corr})
     return pd.DataFrame(rows, columns=["state", "changes", "correlation"])
 

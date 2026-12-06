@@ -86,30 +86,28 @@ CONTROL_ROOM_CSS = """
   content: "MAIN PANEL · MERIDIAN POWER"; position: absolute; top: .7rem; left: 0; right: 0;
   text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: .68rem;
   letter-spacing: .16em; color: #8A99B2; }
-[data-testid="stSidebar"] [role="radiogroup"] > label {
-  display: flex; align-items: center; gap: .6rem; width: 100%; margin: 0;
-  padding: .45rem .6rem; background: #0E1626; border: 1px solid #22304A; border-radius: 3px;
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
+[data-testid="stSidebar"] [data-testid="stRadioOption"] {
+  width: 100%; margin: 0; padding: .45rem .6rem; background: #0E1626;
+  border: 1px solid #22304A; border-radius: 3px; box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
   font-family: 'IBM Plex Mono', monospace; font-size: .8rem; }
-[data-testid="stSidebar"] [role="radiogroup"] > label::after {
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div { display: flex; align-items: center; gap: .6rem; width: 100%; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div::after {
   content: "OFF"; margin-left: auto; padding-left: .4rem; font-size: .66rem;
   letter-spacing: .12em; color: #5C6B82; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
-  border-color: #F5A623; background: #1A2238; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked)::after {
-  content: "ON"; color: #F5A623; text-shadow: 0 0 6px rgba(245,166,35,.6); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) { border-color: #F5A623; background: #1A2238; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div::after { content: "ON"; color: #F5A623; text-shadow: 0 0 6px rgba(245,166,35,.6); }
 /* The breaker switch: a slot with a lever, down when off, up and lit when on. */
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child {
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {
   display: flex !important; flex-direction: column; justify-content: flex-end;
-  width: .8rem !important; min-width: .8rem; height: 1.35rem !important;
-  margin: 0 !important; padding: 2px; border-radius: 2px !important;
+  width: .8rem !important; min-width: .8rem !important; height: 1.35rem !important;
+  margin: 0 !important; padding: 2px !important; border-radius: 2px !important;
   background: #070C16 !important; border: 1px solid #3A4A66 !important; box-shadow: none !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child > div {
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child > div {
   display: block !important; width: 100% !important; height: 45% !important;
-  border-radius: 1px !important; background: #5C6B82 !important; transform: none !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) > div:first-child {
-  justify-content: flex-start; border-color: #F5A623 !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) > div:first-child > div {
+  border-radius: 1px !important; background: #5C6B82 !important; transform: none !important;
+  opacity: 1 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child { justify-content: flex-start; border-color: #F5A623 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child > div {
   background: #F5A623 !important; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); }
 /* "What we'd change & why": an action panel with an amber edge. */
 [class*="st-key-cr_action"] [data-testid="stAlertContainer"] {

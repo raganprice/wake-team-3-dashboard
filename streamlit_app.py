@@ -2194,33 +2194,6 @@ COVER = "Cover: your three moves"
 BRIEF = Path(__file__).resolve().parent / "briefs" / "stakeholder-email.md"
 MOVE_YEAR = LAST_FULL_YEAR
 
-# Numbers in the control room's monospace face; cards lit by an amber rule.
-CONTROL_ROOM_CSS = """
-<style>
-[data-testid="stMetricValue"], .cr-eyebrow, .cr-move {
-  font-family: 'IBM Plex Mono', monospace !important;
-}
-.cr-eyebrow { color: #F5A623; letter-spacing: .14em; font-size: .8rem; }
-.cr-move { color: #F5A623; letter-spacing: .12em; font-size: .78rem; font-weight: 600; }
-[data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
-  border-top: 3px solid #F5A623 !important;
-}
-.cr-banner svg { width: 100%; height: 110px; display: block; }
-.cr-banner .wire { fill: none; stroke: #3A4A66; stroke-width: 1.5; }
-.cr-banner .tw { fill: none; stroke: #4A5B78; stroke-width: 2; }
-.cr-banner .pulse { fill: none; stroke: #F5A623; stroke-width: 3; filter: url(#glow);
-  stroke-dasharray: 70 2100; stroke-dashoffset: 2170; animation: cr-run 3.2s linear infinite; }
-.cr-banner .p1 { animation-delay: 1.1s; } .cr-banner .p2 { animation-delay: 2.2s; }
-.cr-banner .bolt { fill: #FFD27A; filter: url(#glow); opacity: 0;
-  animation: cr-flash 7s steps(1) infinite; }
-@keyframes cr-run { to { stroke-dashoffset: 0; } }
-@keyframes cr-flash { 0%, 91% { opacity: 0; } 92% { opacity: 1; } 93% { opacity: .2; }
-  94% { opacity: 1; } 96%, 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .cr-banner .pulse, .cr-banner .bolt { animation: none; }
-}
-</style>
-"""
 
 
 def _tower(c: int) -> str:
@@ -2352,7 +2325,6 @@ database meridian_power</p>
 
 
 def screen_cover():
-    st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
     st.markdown("<p class='cr-eyebrow'>MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM"
                 " · DATABASE meridian_power</p>", unsafe_allow_html=True)
     st.markdown(power_line(), unsafe_allow_html=True)
@@ -2396,4 +2368,8 @@ except Exception:
 PAGES = {COVER: screen_cover} | dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers,
                            screen_contract, screen_fuel_vs_price, screen_tie_out]))
 choice = st.sidebar.radio("Screen", [COVER] + SCREENS, key="screen")
+charts.control_room()
+if choice != COVER:
+    number, name = choice.split(" ", 1)
+    charts.circuit_label(int(number), name)
 PAGES[choice]()

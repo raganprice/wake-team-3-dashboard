@@ -40,6 +40,67 @@ _PY = {
 }
 
 
+# The control room look beyond the theme: monospace numbers, the circuit
+# label and the breaker-panel menu on every screen, the cover's cards and
+# power line, and the action panel. Decoration never touches a chart.
+CONTROL_ROOM_CSS = """
+<style>
+[data-testid="stMetricValue"], .cr-eyebrow, .cr-move {
+  font-family: 'IBM Plex Mono', monospace !important;
+}
+.cr-eyebrow { color: #F5A623; letter-spacing: .14em; font-size: .8rem; }
+.cr-move { color: #F5A623; letter-spacing: .12em; font-size: .78rem; font-weight: 600; }
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
+  border-top: 3px solid #F5A623 !important;
+}
+.cr-banner svg { width: 100%; height: 110px; display: block; }
+.cr-banner .wire { fill: none; stroke: #3A4A66; stroke-width: 1.5; }
+.cr-banner .tw { fill: none; stroke: #4A5B78; stroke-width: 2; }
+.cr-banner .pulse { fill: none; stroke: #F5A623; stroke-width: 3; filter: url(#glow);
+  stroke-dasharray: 70 2100; stroke-dashoffset: 2170; animation: cr-run 3.2s linear infinite; }
+.cr-banner .p1 { animation-delay: 1.1s; } .cr-banner .p2 { animation-delay: 2.2s; }
+.cr-banner .bolt { fill: #FFD27A; filter: url(#glow); opacity: 0;
+  animation: cr-flash 7s steps(1) infinite; }
+@keyframes cr-run { to { stroke-dashoffset: 0; } }
+@keyframes cr-flash { 0%, 91% { opacity: 0; } 92% { opacity: 1; } 93% { opacity: .2; }
+  94% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-banner .pulse, .cr-banner .bolt { animation: none; }
+}
+.cr-lamp { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%;
+  background: #F5A623; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); margin-right: .5rem; }
+/* The sidebar menu as a breaker panel: the screen on view has its lamp lit. */
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .35rem; }
+[data-testid="stSidebar"] [role="radiogroup"] > label {
+  background: #131D31; border: 1px solid #22304A; border-radius: 4px;
+  padding: .45rem .6rem; margin: 0; width: 100%;
+  font-family: 'IBM Plex Mono', monospace; font-size: .85rem; }
+[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child {
+  width: .55rem; height: .55rem; min-width: .55rem; border-radius: 50%;
+  background: #3A4A66 !important; border: none !important; box-shadow: none; }
+[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child > div { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
+  border-color: #F5A623; background: #1A2238; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) > div:first-child {
+  background: #F5A623 !important; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); }
+/* "What we'd change & why": an action panel with an amber edge. */
+[class*="st-key-cr_action"] [data-testid="stAlertContainer"] {
+  background: #1E1A10 !important; border-left: 4px solid #F5A623; color: #F3E6C8; }
+</style>
+"""
+
+
+def control_room() -> None:
+    """Load the control room styles; call once per page, before any screen."""
+    st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
+
+
+def circuit_label(number: int, name: str) -> None:
+    """The small label that opens each screen: a lit lamp and the circuit's name."""
+    st.markdown(f"<p class='cr-eyebrow'><span class='cr-lamp'></span>"
+                f"CIRCUIT {number:02d} · {name.upper()}</p>", unsafe_allow_html=True)
+
+
 def _kind(kind: str, largest: float) -> str:
     return "cents" if kind == "money" and abs(largest) < 10 else kind
 
@@ -254,7 +315,9 @@ def missing_data(text: str) -> None:
 
 def change_box(text: str) -> None:
     """The box that ends every screen: what we'd change, citing a figure shown above."""
-    st.info(safe(f"**What we'd change & why:** {text}"))
+    # Keyed so the control room styles can light it as an action panel.
+    with st.container(key=f"cr_action_{abs(hash(text))}"):
+        st.info(safe(f"**What we'd change & why:** {text}"), icon=":material/bolt:")
 
 
 def nothing_to_show(what: str = "these filters") -> None:

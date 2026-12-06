@@ -1739,6 +1739,21 @@ def dollars(value: float, unit: str = "") -> str:
     return f"{'-' if value <= -0.5 else ''}${abs(value):,.0f}"
 
 
+def unattributed_spend(gaps: pd.DataFrame) -> str:
+    """Unattributed spend in words. With none of those deliveries priced it is not $0."""
+    amount = gaps.loc["unattributed", "amount"]
+    return metrics.CANNOT_BE_KNOWN if pd.isna(amount) else dollars(amount)
+
+
+def in_total_words(key: str, in_total: bool) -> str:
+    """Whether a bridge line's amount is already inside the dashboard total."""
+    if in_total:
+        return "Yes, already in the total"
+    if key == "part_year_2025":
+        return "No: kept out of full-year totals"
+    return "No: would add to the total"
+
+
 def bridge_section(lines: pd.DataFrame, gaps: pd.DataFrame, estimate: str, words: str) -> None:
     """Q17: what could explain a difference from Finance's figure."""
     unpriced = lines.loc["unpriced", "deliveries"]
@@ -1748,26 +1763,16 @@ def bridge_section(lines: pd.DataFrame, gaps: pd.DataFrame, estimate: str, words
         f"Known reasons the dashboard total could differ from Finance's, {words}. "
         f"The {metrics.PARTIAL_YEAR} line is always January to November {metrics.PARTIAL_YEAR}. "
         "Lines can overlap, so don't add them together.")
-    inside = []
-    for key, line in lines.iterrows():
-        if line["in_total"]:
-            inside.append("Yes, already in the total")
-        elif key == "part_year_2025":
-            inside.append("No: kept out of full-year totals")
-        else:
-            inside.append("No: would add to the total")
     amounts = {key: dollars(line["amount"]) for key, line in lines.iterrows()}
     amounts["unpriced"] = f"about {estimate} (estimate)"
-    # Unattributed deliveries with none priced have an unknown spend, which is not $0.
-    unattributed = gaps.loc["unattributed"]
-    if unattributed["known"] and pd.isna(unattributed["amount"]):
-        amounts["unattributed"] = metrics.CANNOT_BE_KNOWN
+    amounts["unattributed"] = unattributed_spend(gaps)
     table({
         "Bridge line": lines["label"].tolist(),
         "Deliveries": [f"{n:,}" for n in lines["deliveries"]],
         "Energy (MMBtu)": [energy(v) if v >= 1e5 else f"{v:,.0f}" for v in lines["mmbtu"]],
         "Amount": [amounts[key] for key in lines.index],
-        "In the dashboard total?": inside,
+        "In the dashboard total?": [in_total_words(key, line["in_total"])
+                                    for key, line in lines.iterrows()],
     })
     st.caption("Tolling agreements are included in total spend and shown as a third group in "
                "the fuel-level contract-vs-spot comparison (screen 4), but stay outside the "
@@ -1819,25 +1824,12 @@ def gaps_section(gaps: pd.DataFrame, words: str) -> None:
     })
 
 
-def screen_tie_out() -> None:
-    year, state, fuel, words = year_state_fuel("s6")
-    totals = load_total_to_check(year, state, fuel)
-    total = totals[totals["year"].isna()].iloc[0]
-    lines = load_bridge_lines(year, state, fuel).set_index("line")
-    gaps = load_limitations(year, state, fuel).set_index("line")
-    unpriced = lines.loc["unpriced"]
-    spend = dollars(total["spend"])
-    estimate = dollars(total["unpriced_estimate"], "M")
-    all_in = dollars(total["all_in"])
-    # The Unattributed row's total is all energy in the selection: unknown means none.
-    bought = gaps.loc["unattributed", "total"]
+def tie_out_takeaway(unpriced: pd.Series, bought: float, spend: str, estimate: str,
+                     words: str) -> None:
+    """The opening sentence: the total, and what unpriced deliveries would add.
 
-    if not gaps.loc["unattributed", "known"]:
-        charts.takeaway(f"The dashboard's {words} fuel spend is {spend}: no deliveries match")
-        st.warning(metrics.FINANCE_NOTE)
-        charts.change_box(f"widen the filters; {words} has {spend} of fuel spend to check.")
-        return
-
+    `bought` is all the energy (MMBtu) in the selection.
+    """
     if not unpriced["deliveries"]:
         charts.takeaway(f"The dashboard's {words} fuel spend is {spend}; every delivery "
                         "in it reports a cost")
@@ -1848,8 +1840,10 @@ def screen_tie_out() -> None:
         charts.takeaway(f"The dashboard's {words} fuel spend is {spend}; deliveries with no "
                         f"cost reported would add about {estimate} (estimate)")
 
-    unattributed = gaps.loc["unattributed"]
-    known_spend = not pd.isna(unattributed["amount"])
+
+def tie_out_tiles(unpriced: pd.Series, gaps: pd.DataFrame, spend: str, estimate: str,
+                  all_in: str) -> None:
+    """The four headline numbers, each with a line saying what it covers."""
     charts.kpi_row([
         {"label": "Dashboard total", "kind": "text", "value": spend,
          "delta": "reported costs only", "arrow": "off"},
@@ -1858,9 +1852,31 @@ def screen_tie_out() -> None:
         {"label": "Unpriced deliveries (estimate)", "kind": "text", "value": estimate,
          "delta": f"{deliveries(int(unpriced['deliveries']))} with no cost", "arrow": "off"},
         {"label": "Unattributed supplier spend", "kind": "text",
-         "value": dollars(unattributed["amount"]) if known_spend else metrics.CANNOT_BE_KNOWN,
-         "delta": f"{percent(unattributed['share'])} of energy bought", "arrow": "off"},
+         "value": unattributed_spend(gaps),
+         "delta": f"{percent(gaps.loc['unattributed', 'share'])} of energy bought",
+         "arrow": "off"},
     ])
+
+
+def screen_tie_out() -> None:
+    year, state, fuel, words = year_state_fuel("s6")
+    totals = load_total_to_check(year, state, fuel)
+    total = totals[totals["year"].isna()].iloc[0]
+    lines = load_bridge_lines(year, state, fuel).set_index("line")
+    gaps = load_limitations(year, state, fuel).set_index("line")
+    unpriced = lines.loc["unpriced"]
+    spend = dollars(total["spend"])
+    estimate = dollars(total["unpriced_estimate"], "M")
+
+    # The Unattributed row is measured against all energy bought: unknown means none was.
+    if not gaps.loc["unattributed", "known"]:
+        charts.takeaway(f"The dashboard's {words} fuel spend is {spend}: no deliveries match")
+        st.warning(metrics.FINANCE_NOTE)
+        charts.change_box(f"widen the filters; {words} has {spend} of fuel spend to check.")
+        return
+
+    tie_out_takeaway(unpriced, gaps.loc["unattributed", "total"], spend, estimate, words)
+    tie_out_tiles(unpriced, gaps, spend, estimate, dollars(total["all_in"]))
 
     charts.headline(f"Compare {spend} with Finance's figure for the same scope",
                     f"Sum of reported cost over priced deliveries, {words}.")

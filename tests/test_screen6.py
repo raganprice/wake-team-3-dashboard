@@ -296,3 +296,158 @@ def test_ac42_every_one_of_the_six_screens_ends_with_a_change_box_citing_a_figur
         assert any(c in rest for c in cited), (
             f"{screen}: the box cites none of the screen's figures: {cited}"
         )
+
+
+# ---------------------------------------------------------------- review fixes (PR #71)
+# Added after the review of PR #71 and approved by Owen Edwards.
+
+
+def _priced(raw):  # noqa: F811
+    return raw[raw["cost_kind"] != "none"]
+
+
+def tile(at, label: str):
+    found = [m for m in at.metric if m.label == label]
+    assert len(found) == 1, f"expected one tile {label!r}, got {len(found)}"
+    return found[0]
+
+
+def cell_number(cell: str) -> tuple[float, float]:
+    """An energy cell such as "923.6M", "1.150B" or "13,346": value and rounding room."""
+    unit = {"B": (1e9, 0.0005), "M": (1e6, 0.05)}.get(cell[-1])
+    if unit is None:
+        return float(cell.replace(",", "")), 0.5
+    return float(cell[:-1].replace(",", "")) * unit[0], unit[1] * unit[0] * 1.001
+
+
+@pytest.mark.parametrize("year, state, fuel", [(2024, None, None), (2024, "ME", None),
+                                              (2025, "FL", "natural_gas"), (None, "KS", None)])
+def test_review71_priced_counts_reconcile_to_independent_sql(engine, raw, year, state, fuel):  # noqa: F811
+    lines = metrics.bridge_lines(engine, year, state, fuel).set_index("line")
+    for line, (count, _, _) in _want_lines(_priced(raw), year, state, fuel).items():
+        assert lines.loc[line, "priced"] == count, line
+    totals = metrics.total_to_check(engine, year, state, fuel)
+    overall = totals[totals["year"].isna()].iloc[0]
+    assert overall["deliveries"] == _scope(raw, year, state, fuel)["deliveries"].sum()
+    assert overall["priced"] == _scope(_priced(raw), year, state, fuel)["deliveries"].sum()
+
+
+@pytest.mark.parametrize("year, option, state", [(2024, "2024", "ME"), (2025, PARTIAL, "NH")])
+def test_review71_a_total_with_no_reported_cost_cannot_be_known(raw, year, option, state):  # noqa: F811
+    d = _scope(raw, year, state, None)
+    assert d["deliveries"].sum() > 0 and (d["cost_kind"] == "none").all()
+    at = open_screen(year=option, state=state)
+    text = page_text(at)
+    assert tile(at, "Dashboard total").value == "cannot be known"
+    assert "No cost was reported" in text
+    assert "fuel spend is $0" not in text and "check $0" not in text
+    assert shows_amount(text, d["estimate"].sum()), "the estimate is not shown"
+    box = _change_box(at)
+    assert "estimate" in box and "$" in box
+    assert metrics.FINANCE_NOTE in text
+
+
+def test_review71_a_total_recorded_as_zero_says_so(raw):  # noqa: F811
+    d = _scope(raw, 2023, "DE", None)
+    assert d["cost"].sum() == 0 and (d["cost_kind"] == "zero").any()
+    at = open_screen(year="2023", state="DE")
+    assert tile(at, "Dashboard total").value == "$0"
+    zeros = d[d["cost_kind"] == "zero"]["deliveries"].sum()
+    assert re.search(rf"{zeros} deliver\w+ (is|are) recorded as \$0", page_text(at))
+
+
+def test_review71_a_line_with_no_reported_cost_cannot_be_known(raw):  # noqa: F811
+    assert _want_lines(raw, 2025, "FL", "natural_gas")["tolling"][0] > 0
+    assert _want_lines(_priced(raw), 2025, "FL", "natural_gas")["tolling"][0] == 0
+    row = bridge_row(open_screen(year=PARTIAL, state="FL", fuel="Natural gas"), "tolling")
+    assert row["Amount"] == "cannot be known"
+    assert not row["In the dashboard total?"].startswith("Yes")
+
+
+def test_review71_a_line_with_one_recorded_zero_says_what_is_missing(raw):  # noqa: F811
+    count = _want_lines(raw, 2024, "ME", None)["part_year_2025"][0]
+    priced, _, amount = _want_lines(_priced(raw), 2024, "ME", None)["part_year_2025"]
+    assert priced > 0 and amount == 0
+    row = bridge_row(open_screen(state="ME"), "part_year_2025")
+    assert row["Amount"] == f"$0 ({count - priced} deliveries have no cost reported)"
+
+
+def test_review71_partly_unpriced_amounts_say_what_is_missing(raw):  # noqa: F811
+    every = _want_lines(raw, 2024, None, None)
+    priced = _want_lines(_priced(raw), 2024, None, None)
+    gap = {k: int(every[k][0] - priced[k][0]) for k in every}
+    assert gap["unattributed"] == 60 and gap["tolling"] == 433
+    at = open_screen()
+    for line in ("tolling", "part_year_2025"):
+        assert f"{gap[line]:,} deliveries have no cost" in bridge_row(at, line)["Amount"]
+    table = table_with(at, "Bridge line", "Deliveries", "Amount")
+    supplier = table[table["Bridge line"].str.contains("Unattributed")].iloc[0]
+    assert "60 deliveries have no cost" in supplier["Amount"]
+    assert "60 with no cost" in tile(at, "Unattributed supplier spend").delta
+    assert re.search(r"60 deliveries \(84\.9M MMBtu\) have no cost",
+                     gap_row(at, r"unattributed")["Amount"])
+
+
+def test_review71_fully_unpriced_fuels_are_named_together():
+    text = page_text(open_screen(state="ME"))
+    assert "101%" not in text
+    assert re.search(r"(is|are) 100% unpriced", text)
+
+
+def test_review71_a_tiny_unpriced_share_is_not_shown_as_zero(raw):  # noqa: F811
+    d = _scope(raw, 2024, "WY", "natural_gas")
+    missing = d[d["cost_kind"] == "none"]["mmbtu"].sum()
+    assert 0 < missing / d["mmbtu"].sum() < 0.0005
+    amount = gap_row(open_screen(state="WY"), r"^natural gas")["Amount"]
+    assert "under 0.1%" in amount and f"{missing:,.0f} MMBtu" in amount
+
+
+def test_review71_similar_supplier_names_are_stated_as_a_limit():
+    row = gap_row(open_screen(), r"similar supplier names")
+    assert "not merged" in row["Gap"]
+    assert "cannot be known" in row["Amount"]
+    assert screens_named(row["Screens affected"]) == {3}
+
+
+def test_review71_an_empty_selection_follows_the_house_layout(raw):  # noqa: F811
+    assert _scope(raw, 2025, "CT", "coal").empty
+    at = open_screen(year=PARTIAL, state="CT", fuel="Coal")
+    text = page_text(at)
+    assert "No data for" in text and "Widen the filters" in text
+    assert "Missing data:" in text
+    assert metrics.FINANCE_NOTE in text
+    assert "widen the filters" in _change_box(at)
+
+
+@pytest.mark.parametrize("state, fuel_option, fuel", [("TX", "All", None),
+                                                      ("All", "Coal", "coal")])
+def test_review71_unattributed_line_and_energy_column_reconcile(raw, state, fuel_option, fuel):  # noqa: F811
+    at = open_screen(state=state, fuel=fuel_option)
+    want = _want_lines(raw, 2024, None if state == "All" else state, fuel)
+    table = table_with(at, "Bridge line", "Deliveries", "Energy (MMBtu)", "Amount")
+    patterns = LINES | {"unattributed": r"unattributed"}
+    for line, pattern in patterns.items():
+        row = table[table["Bridge line"].str.contains(pattern, case=False)].iloc[0]
+        count, mmbtu, amount = want[line]
+        shown, room = cell_number(row["Energy (MMBtu)"])
+        assert shown == pytest.approx(mmbtu, abs=room), line
+        if line == "unattributed":
+            assert count_in(row) == count
+            assert shows_amount(row["Amount"], amount), row["Amount"]
+
+
+def test_review71_unpriced_share_of_every_fuel_is_recomputed_under_a_filter(raw):  # noqa: F811
+    at = open_screen(state="TX")
+    d = _scope(raw, 2024, "TX", None)
+    for fuel, pattern in (("natural_gas", r"^natural gas"), ("coal", r"^coal"),
+                          ("petroleum", r"^petroleum:"), ("petroleum_coke", r"^petroleum coke")):
+        of = d[d["fuel"] == fuel]
+        amount = gap_row(at, pattern)["Amount"]
+        if of.empty:
+            assert "cannot be known" in amount, fuel
+            continue
+        share = of[of["cost_kind"] == "none"]["mmbtu"].sum() / of["mmbtu"].sum()
+        if 0 < share < 0.0005:
+            assert "under 0.1%" in amount, fuel
+        else:
+            assert shows_percent(amount, 100 * share), f"{fuel}: {amount}"

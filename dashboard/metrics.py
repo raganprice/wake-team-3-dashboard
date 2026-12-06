@@ -1170,11 +1170,13 @@ def total_to_check(engine: sqlalchemy.Engine, year: int | None = None,
 
     One row per year, then an overall row (year empty). With no year chosen the
     overall row covers full years only, so 2025 is listed but not added in.
-    Columns: year, partial (True for 2025), spend ($, M1), unpriced_estimate
+    Columns: year, partial (True for 2025), deliveries, priced (deliveries that
+    report a cost; with none, spend is unknown, not $0), spend ($, M1), unpriced_estimate
     ($, estimated value of deliveries with no cost) and all_in (spend plus
     that estimate). Show FINANCE_NOTE beside it.
     """
-    sums = """COALESCE(SUM(cost), 0)::float8 AS spend,
+    sums = """COUNT(*)::int AS deliveries, COUNT(cost)::int AS priced,
+              COALESCE(SUM(cost), 0)::float8 AS spend,
               COALESCE(SUM(estimate), 0)::float8 AS unpriced_estimate,
               (COALESCE(SUM(cost), 0) + COALESCE(SUM(estimate), 0))::float8 AS all_in"""
     out = read_sql(
@@ -1201,7 +1203,7 @@ def bridge_lines(engine: sqlalchemy.Engine, year: int | None = None,
     """M19: what could explain a difference from Finance's figure, with amounts.
 
     One row per line, always all of them (zeros when nothing matches). Columns:
-    line, label, deliveries, mmbtu, amount ($; an estimate for "unpriced"),
+    line, label, deliveries, priced (those that report a cost), mmbtu, amount ($; an estimate for "unpriced"),
     in_total (True when the amount is already inside the M18 total). Lines
     cover the chosen year, or all full years; "part_year_2025" is always 2025.
     Lines can overlap, so they are not meant to be added together.
@@ -1211,6 +1213,7 @@ def bridge_lines(engine: sqlalchemy.Engine, year: int | None = None,
         where = condition if key == "part_year_2025" else f"{condition} AND {_IN_SCOPE}"
         columns += [
             f"(COUNT(*) FILTER (WHERE {where}))::int AS {key}__deliveries",
+            f"(COUNT(cost) FILTER (WHERE {where}))::int AS {key}__priced",
             f"COALESCE(SUM(mmbtu) FILTER (WHERE {where}), 0)::float8 AS {key}__mmbtu",
             f"COALESCE(SUM({amount}) FILTER (WHERE {where}), 0)::float8 AS {key}__amount",
         ]
@@ -1225,6 +1228,7 @@ def bridge_lines(engine: sqlalchemy.Engine, year: int | None = None,
                 "line": key,
                 "label": label,
                 "deliveries": int(wide[f"{key}__deliveries"]),
+                "priced": int(wide[f"{key}__priced"]),
                 "mmbtu": float(wide[f"{key}__mmbtu"]),
                 "amount": float(wide[f"{key}__amount"]),
                 # Choosing 2025 itself makes the 2025 line the total.

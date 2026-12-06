@@ -484,67 +484,79 @@ def screen_money() -> None:
         f"deliveries only ({charts.exact(tiles['priced_mmbtu'], 'count', 'B')} MMBtu)."
     ))
 
+    # Make it yours: one tab per question, each labelled with its key number so
+    # nothing the change box cites is hidden behind a closed tab.
+    labels = [f"Spend by fuel · {lead['name']} {charts.fmt(lead['spend_share'], 'percent')}"]
+    if top_n:
+        labels.append(f"Top {top_n} pairs · {charts.fmt(top_share, 'percent')} of spend")
+    labels.append("Above the going rate · " + (charts.fmt(total_above, "money")
+                                               if len(above) else "none"))
+    tabs = iter(st.tabs([charts.safe(label) for label in labels]))
+
     # Q1: which fuels carry the spend.
-    charts.headline(
-        f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of spend and "
-        f"{charts.fmt(lead['energy_share'], 'percent')} of energy bought",
-        f"Share of spend (priced deliveries) and of energy bought (MMBtu), by fuel, {words}.",
-    )
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Share of spend**")
-        charts.show(charts.ranked_bar(by_fuel, "name", "spend_share", kind="percent"))
-    with right:
-        st.markdown("**Share of energy**")
-        charts.show(charts.ranked_bar(by_fuel, "name", "energy_share", kind="percent"))
-    table({
-        "Fuel": by_fuel["name"],
-        "Spend": [charts.exact(v, "money", "B") for v in by_fuel["spend"]],
-        "Share of spend": [charts.fmt(v, "percent") for v in by_fuel["spend_share"]],
-        "Energy bought (MMBtu)": [charts.exact(v, "count", "B") for v in by_fuel["mmbtu"]],
-        "Share of energy": [charts.fmt(v, "percent") for v in by_fuel["energy_share"]],
-    })
+    with next(tabs):
+        charts.headline(
+            f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of spend and "
+            f"{charts.fmt(lead['energy_share'], 'percent')} of energy bought",
+            f"Share of spend (priced deliveries) and of energy bought (MMBtu), by fuel, {words}.",
+        )
+        left, right = st.columns(2)
+        with left:
+            st.markdown("**Share of spend**")
+            charts.show(charts.ranked_bar(by_fuel, "name", "spend_share", kind="percent"))
+        with right:
+            st.markdown("**Share of energy**")
+            charts.show(charts.ranked_bar(by_fuel, "name", "energy_share", kind="percent"))
+        table({
+            "Fuel": by_fuel["name"],
+            "Spend": [charts.exact(v, "money", "B") for v in by_fuel["spend"]],
+            "Share of spend": [charts.fmt(v, "percent") for v in by_fuel["spend_share"]],
+            "Energy bought (MMBtu)": [charts.exact(v, "count", "B") for v in by_fuel["mmbtu"]],
+            "Share of energy": [charts.fmt(v, "percent") for v in by_fuel["energy_share"]],
+        })
 
     # Q2: which state-and-fuel pairs carry the spend.
     if top_n:
-        half = int((ranking["cumulative_share"] < 0.5).sum()) + 1
-        most = int((ranking["cumulative_share"] < 0.8).sum()) + 1
-        charts.headline(
-            f"{pairs(top_n)} {make(top_n)} up "
-            f"{charts.fmt(top_share, 'percent')} of spend",
-            f"Spend by state and fuel (priced deliveries), top {top_n} of {len(ranking)}, "
-            f"{words}. {pairs(half)} {make(half)} half of spend; {most} {make(most)} 80%.",
-        )
-        top = ranking.head(10)
-        charts.show(charts.ranked_bar(top, "pair", "spend"))
-        table({
-            "State and fuel": top["pair"],
-            "Spend": [charts.exact(v, "money", "M") for v in top["spend"]],
-            "Share of spend": [charts.fmt(v, "percent") for v in top["share"]],
-            "Running total": [charts.fmt(v, "percent") for v in top["cumulative_share"]],
-        })
+        with next(tabs):
+                half = int((ranking["cumulative_share"] < 0.5).sum()) + 1
+                most = int((ranking["cumulative_share"] < 0.8).sum()) + 1
+                charts.headline(
+                    f"{pairs(top_n)} {make(top_n)} up "
+                    f"{charts.fmt(top_share, 'percent')} of spend",
+                    f"Spend by state and fuel (priced deliveries), top {top_n} of {len(ranking)}, "
+                    f"{words}. {pairs(half)} {make(half)} half of spend; {most} {make(most)} 80%.",
+                )
+                top = ranking.head(10)
+                charts.show(charts.ranked_bar(top, "pair", "spend"))
+                table({
+                    "State and fuel": top["pair"],
+                    "Spend": [charts.exact(v, "money", "M") for v in top["spend"]],
+                    "Share of spend": [charts.fmt(v, "percent") for v in top["share"]],
+                    "Running total": [charts.fmt(v, "percent") for v in top["cumulative_share"]],
+                })
 
     # Q3: where we pay more than the going rate.
     method = ("(Price per MMBtu − that fuel's volume-weighted national price) × MMBtu bought, "
               f"{pairs(len(above))}, {words}. Where to look first, not a guaranteed saving.")
-    if len(above):
-        first = above.iloc[0]
-        charts.headline(
-            f"{charts.exact(total_above, 'money', 'M')} was paid above the going rate, led by "
-            f"{first['pair']} ({charts.exact(first['above_amount'], 'money', 'M')})",
-            method,
-        )
-        worst = above.head(10)
-        charts.show(charts.ranked_bar(worst, "pair", "above_amount"))
-        table({
-            "State and fuel": worst["pair"],
-            "Price per MMBtu": [charts.fmt(v, "money") for v in worst["price"]],
-            "Going rate": [charts.fmt(v, "money") for v in worst["going_rate"]],
-            "Above the going rate": [charts.exact(v, "money", "M")
-                                     for v in worst["above_amount"]],
-        })
-    else:
-        charts.headline("Nothing was paid above the going rate", method)
+    with next(tabs):
+        if len(above):
+            first = above.iloc[0]
+            charts.headline(
+                f"{charts.exact(total_above, 'money', 'M')} was paid above the going rate, led by "
+                f"{first['pair']} ({charts.exact(first['above_amount'], 'money', 'M')})",
+                method,
+            )
+            worst = above.head(10)
+            charts.show(charts.ranked_bar(worst, "pair", "above_amount"))
+            table({
+                "State and fuel": worst["pair"],
+                "Price per MMBtu": [charts.fmt(v, "money") for v in worst["price"]],
+                "Going rate": [charts.fmt(v, "money") for v in worst["going_rate"]],
+                "Above the going rate": [charts.exact(v, "money", "M")
+                                         for v in worst["above_amount"]],
+            })
+        else:
+            charts.headline("Nothing was paid above the going rate", method)
 
     charts.missing_data(
         f"{charts.exact(tiles['unpriced_mmbtu'], 'count', 'B')} MMBtu "

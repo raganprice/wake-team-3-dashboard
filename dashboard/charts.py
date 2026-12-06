@@ -143,6 +143,10 @@ CONTROL_ROOM_CSS = """
   .st-key-nav_next button::after { transition: none; }
   .st-key-nav_next button:hover::after { transform: translate(0, -50%); }
 }
+/* Tabs as readout selectors: monospace labels, the open one lit amber. */
+[data-testid="stTabs"] [role="tab"] p {
+  font-family: 'IBM Plex Mono', monospace; font-size: .82rem; letter-spacing: .03em; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: #F5A623; }
 /* "What we'd change & why": an action panel with an amber edge. */
 [class*="st-key-cr_action"] [data-testid="stAlertContainer"] {
   background: #1E1A10 !important; border-left: 4px solid #F5A623; color: #F3E6C8; }

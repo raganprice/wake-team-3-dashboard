@@ -7,6 +7,9 @@ Rule for a public app on a shared login: no box where a viewer can type SQL.
 Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
 """
 
+import html
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -2182,6 +2185,144 @@ def screen_tie_out() -> None:
 
 # ---------------------------------------------------------------- page
 
+# ---------------------------------------------------------------- cover
+# Make it yours: the app opens on Billy Bob's three moves, then his brief,
+# word for word. Every number on a card comes from metrics.move_*.
+
+COVER = "Cover: your three moves"
+BRIEF = Path(__file__).resolve().parent / "briefs" / "stakeholder-email.md"
+MOVE_YEAR = LAST_FULL_YEAR
+
+# Numbers in the control room's monospace face; cards lit by an amber rule.
+CONTROL_ROOM_CSS = """
+<style>
+[data-testid="stMetricValue"], .cr-eyebrow, .cr-move {
+  font-family: 'IBM Plex Mono', monospace !important;
+}
+.cr-eyebrow { color: #F5A623; letter-spacing: .14em; font-size: .8rem; }
+.cr-move { color: #F5A623; letter-spacing: .12em; font-size: .78rem; font-weight: 600; }
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
+  border-top: 3px solid #F5A623 !important;
+}
+</style>
+"""
+
+
+@st.cache_data(ttl=600)
+def load_move_contracts(year):
+    return metrics.move_contracts(db.get_engine(), year)
+
+
+@st.cache_data(ttl=600)
+def load_move_suppliers(year):
+    return metrics.move_suppliers(db.get_engine(), year)
+
+
+@st.cache_data(ttl=600)
+def load_move_going_rate(year):
+    return metrics.move_going_rate(db.get_engine(), year)
+
+
+def _go_to(screen: str) -> None:
+    st.session_state["screen"] = screen
+
+
+def three_moves(c, s, g) -> list[dict]:
+    """The three cards' words and numbers, from one row each of move_*."""
+    fuel_c, fuel_s, fuel_g = (FUEL_NAME[x].lower() for x in (c["fuel"], s["fuel"], g["fuel"]))
+    return [
+        {"tag": "MOVE 1 · CONTRACTS", "screen": SCREENS[3],
+         "value": charts.fmt(c["saving"], "money"),
+         "label": f"would have been saved in {MOVE_YEAR}",
+         "action": f"Reprice or move contract volume at {c['plants']} plants.",
+         "why": (f"At {c['plants']} plants, contract fuel cost more than the same plant "
+                 f"paid on spot in {MOVE_YEAR}, mostly {fuel_c}."),
+         "risk": (f"The catch: {fuel_c} spot prices swing {charts.fmt(c['spot_swing'], 'percent')}"
+                  f" a year against {charts.fmt(c['contract_swing'], 'percent')} on contract,"
+                  " so reopen these contracts rather than drop them.")},
+        {"tag": "MOVE 2 · SUPPLIERS", "screen": SCREENS[2],
+         "value": charts.fmt(s["spend"], "money"),
+         "label": f"of {fuel_s} rides on {s['supplier']}",
+         "action": f"Bring in a second {fuel_s} supplier where one carries a plant.",
+         "why": (f"{s['over_half']:,} of {s['pairs']:,} {fuel_s} plants get more than half "
+                 f"their {fuel_s} from a single supplier."),
+         "risk": ("The data shows who delivered, not who else could have: "
+                  "this is exposure, not a shortlist.")},
+        {"tag": "MOVE 3 · WHERE TO LOOK FIRST", "screen": SCREENS[0],
+         "value": charts.fmt(g["above_amount"], "money"),
+         "label": f"above the going rate: {g['state']} {fuel_g}",
+         "action": f"Start the price review with {g['state']} {fuel_g}.",
+         "why": (f"{g['state']} paid {charts.fmt(g['price'], 'price')} per MMBtu against a "
+                 f"{charts.fmt(g['going_rate'], 'price')} national going rate."),
+         "risk": ("Transport and location explain part of any gap, "
+                  "so this is where to ask first, not a saving to bank.")},
+    ]
+
+
+def meeting_script(moves: list[dict]) -> str:
+    """About 60 seconds read aloud: the three moves, each with its number."""
+    lines = [f"Three moves for next year's fuel plan, from our {MOVE_YEAR} deliveries."]
+    for n, m in enumerate(moves, 1):
+        lines.append(f"{n}. {m['action']} {m['value']} {m['label']}. {m['why']} {m['risk']}")
+    lines.append("Every number ties out on Screen 6, and what the data can't tell us "
+                 "is said on the page.")
+    return "\n\n".join(lines)
+
+
+def one_pager(moves: list[dict]) -> str:
+    """The script as a printable page to bring into the budget review."""
+    cards = "".join(
+        f"<section><p class='tag'>{html.escape(m['tag'])}</p>"
+        f"<p class='big'>{html.escape(m['value'])} <span>{html.escape(m['label'])}</span></p>"
+        f"<p><b>{html.escape(m['action'])}</b> {html.escape(m['why'])}</p>"
+        f"<p class='risk'>{html.escape(m['risk'])}</p></section>" for m in moves)
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>Meridian Power: three fuel moves</title><style>
+body{{font-family:'IBM Plex Sans',Arial,sans-serif;max-width:760px;margin:40px auto;color:#0B1220}}
+h1{{font-size:26px;margin:0 0 4px}} .sub{{color:#5C6B82;margin:0 0 24px}}
+section{{border-top:4px solid #F5A623;padding:12px 0 8px;margin-bottom:12px}}
+.tag{{font-family:'IBM Plex Mono',monospace;letter-spacing:.12em;font-size:12px;color:#8a5a00;margin:0}}
+.big{{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;margin:4px 0}}
+.big span{{font-family:'IBM Plex Sans',Arial;font-size:15px;font-weight:400;color:#5C6B82}}
+.risk{{color:#5C6B82;font-size:14px}}
+</style></head><body>
+<h1>Three moves for next year's fuel plan</h1>
+<p class="sub">Meridian Power fuel procurement · from {MOVE_YEAR} deliveries ·
+database meridian_power</p>{cards}
+<p class="risk">Every number ties out on Screen 6 of the dashboard.</p></body></html>"""
+
+
+def screen_cover():
+    st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
+    st.markdown("<p class='cr-eyebrow'>MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM"
+                " · DATABASE meridian_power</p>", unsafe_allow_html=True)
+    charts.takeaway("Three moves for next year's fuel plan")
+    st.caption(f"From {MOVE_YEAR} deliveries, the last full year. "
+               "Each move links to the screen that proves it.")
+    moves = three_moves(load_move_contracts(MOVE_YEAR).iloc[0],
+                        load_move_suppliers(MOVE_YEAR).iloc[0],
+                        load_move_going_rate(MOVE_YEAR).iloc[0])
+    for column, m in zip(st.columns(3), moves):
+        with column.container(border=True):
+            st.markdown(f"<p class='cr-move'>{m['tag']}</p>", unsafe_allow_html=True)
+            st.metric(m["label"], m["value"])
+            st.markdown(charts.safe(f"**{m['action']}** {m['why']}"))
+            st.caption(charts.safe(m["risk"]))
+            st.button(f"See the proof: {m['screen']}", key=f"go_{m['screen']}",
+                      on_click=_go_to, args=(m["screen"],))
+
+    st.subheader("Say it in the meeting")
+    with st.expander("Your 60-second script"):
+        st.markdown(charts.safe(meeting_script(moves)))
+    st.download_button("Download the one-page brief", one_pager(moves),
+                       file_name="meridian-three-moves.html", mime="text/html")
+
+    st.subheader("The brief")
+    st.caption("Database: meridian_power. Billy Bob's email to the team, word for word.")
+    with st.container(border=True):
+        st.markdown(BRIEF.read_text(encoding="utf-8"))
+
+
 # The first query also opens the connection: if either fails, say so plainly
 # and draw nothing else. (The placeholder-password message stops the page
 # itself, before any connection is tried.)
@@ -2191,7 +2332,7 @@ except Exception:
     st.error(DATA_UNAVAILABLE)
     st.stop()
 
-PAGES = dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers,
+PAGES = {COVER: screen_cover} | dict(zip(SCREENS, [screen_money, screen_gas_vs_coal, screen_suppliers,
                            screen_contract, screen_fuel_vs_price, screen_tie_out]))
-choice = st.sidebar.radio("Screen", SCREENS, key="screen")
+choice = st.sidebar.radio("Screen", [COVER] + SCREENS, key="screen")
 PAGES[choice]()

@@ -22,10 +22,12 @@ import streamlit as st
 # The accent marks what the headline is about; everything else is neutral.
 # Red is kept for a loss or a miss. The accent matches primaryColor in
 # .streamlit/config.toml.
-ACCENT = "#1F5FA8"
-NEUTRAL = "#B4BAC1"
-NEGATIVE = "#B23B3B"
-TEXT = "#1F2933"
+# Control room palette (Make it yours, 2026-12-06): amber on navy.
+ACCENT = "#F5A623"
+NEUTRAL = "#5C6B82"
+NEGATIVE = "#E5534B"
+TEXT = "#E3E9F2"
+GRID = "#22304A"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
@@ -231,7 +233,7 @@ def trend_line(
                 font={"color": color, "size": 14},
             )
     fig.update_xaxes(title=None, showgrid=False)
-    fig.update_yaxes(title=None, tickformat=d3, gridcolor="#ECEEF1")
+    fig.update_yaxes(title=None, tickformat=d3, gridcolor=GRID)
     if pd.api.types.is_integer_dtype(data[date]):  # years: whole numbers only
         fig.update_xaxes(dtick=1, tickformat="d")
     fig = _house(fig, height=320)
@@ -264,9 +266,9 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
     fig.update_layout(
         height=height,
         margin={"l": 0, "r": 60, "t": 10, "b": 0},
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        font={"color": TEXT, "size": 14},
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font={"color": TEXT, "size": 14, "family": "IBM Plex Sans, sans-serif"},
         showlegend=False,
     )
     return fig

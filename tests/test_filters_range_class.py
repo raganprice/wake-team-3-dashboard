@@ -12,6 +12,7 @@ import pytest
 import test_screen2 as screen2
 import test_screen5 as screen5
 from dashboard import metrics
+from test_screen1 import CHANGE_BOX, _element_text, _leaves
 
 TREND_YEARS = [str(y) for y in range(2015, 2025)]
 
@@ -94,3 +95,68 @@ def test_ac36_a_year_range_with_nothing_to_compare_still_states_association_only
     at = screen5.open_screen(start, end)
     gaps = missing_from_page(screen5.text_of(at), ["DC", "VT"])
     assert not gaps, f"{start} to {end}: the page does not show " + " or ".join(gaps)
+
+
+# ------------------------------------------------- PR #70 review findings
+
+
+def choose_state(at, state):
+    next(s for s in at.selectbox if s.key == "s5_state").set_value(state).run()
+    assert not at.exception, f"choosing {state} crashes the screen: {at.exception[0].value}"
+    return at
+
+
+def assert_ends_with_cited_change_box(at):
+    last = [el for el in _leaves(at.main) if _element_text(el).strip()][-1]
+    box = _element_text(last).replace("\\$", "$")
+    assert CHANGE_BOX in box, f"the screen ends with {box[:80]!r}, not the change box"
+    cited = re.findall(r"\$\d[\d,]*(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?%", box)
+    rest = screen5.text_of(at, skip_change_box=True)
+    assert any(c in rest for c in cited), f"the box cites none of the screen's figures: {cited}"
+
+
+def missing_line(at) -> str:
+    lines = screen5.lines_with(screen5.text_of(at), r"Missing data:")
+    assert lines, "the page has no missing-data line"
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize("state", ["All", "TX"])
+def test_ac36_a_two_year_range_shows_the_whole_screen(engine, state):
+    at = choose_state(screen5.open_screen("2023", "2024"), state)
+    text = screen5.text_of(at)
+    assert "No state can be scored" in text
+    assert "0 of 0" not in text
+    assert "When fuel cost fell, customer price also fell" in text
+    gaps = missing_from_page(missing_line(at) + text, ["DC", "VT"])
+    assert not gaps, "the page does not show " + " or ".join(gaps)
+    assert_ends_with_cited_change_box(at)
+
+
+@pytest.mark.parametrize("state", ["All", "DE"])
+def test_ac36_the_missing_data_line_says_delaware_fuel_cost_is_zero(state):
+    at = choose_state(screen5.open_screen(), state)
+    assert re.search(r"DE's fuel cost is recorded as \$0", missing_line(at))
+
+
+def test_ac36_delaware_note_does_not_suggest_another_start_year():
+    at = choose_state(screen5.open_screen(), "DE")
+    text = screen5.text_of(at)
+    assert "Choose another state." in text
+    assert "or start year" not in text
+
+
+@pytest.mark.parametrize("start, end", [("2024", "2024"), ("2020", "2018")])
+def test_ac36_a_range_with_nothing_to_compare_says_which_years_are_listed(start, end):
+    line = missing_line(screen5.open_screen(start, end))
+    assert "listed for 2015–2024" in line
+    assert "lines, scores and rates" not in line
+
+
+@pytest.mark.parametrize("state", ["DE", "ME", "NH"])
+def test_ac42_a_state_with_nothing_to_compare_still_ends_with_the_change_box(state):
+    at = choose_state(screen5.open_screen(), state)
+    text = screen5.text_of(at)
+    assert "move together most" in text
+    assert "When fuel cost fell, customer price also fell" in text
+    assert_ends_with_cited_change_box(at)

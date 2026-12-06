@@ -1029,8 +1029,8 @@ def screen_fuel_vs_price() -> None:
         nothing_compared_note(
             set(load_customer_price(first, last, cls, False)["state"]),
             set(load_co_movement(first, last, cls)["state"]),
-            set(load_indexed_change(first, last, cls, False)["state"]),
-            first, last, state)
+            load_indexed_change(first, last, cls, False),
+            first, last, state, drawn=False)
         return
 
     by_state = load_indexed_change(start, end, cls, False)
@@ -1043,8 +1043,18 @@ def screen_fuel_vs_price() -> None:
     filters = in_words(state or "all states")
 
     def left_out():
-        nothing_compared_note(customer_states, set(scores["state"]), set(by_state["state"]),
-                              start, end, state)
+        nothing_compared_note(customer_states, set(scores["state"]), by_state, start, end, state)
+
+    def rest_of_screen():
+        """For a state with nothing to compare: the sections that cover all states
+        still show, and the screen still ends with its change box (AC-42)."""
+        scored = scores.dropna(subset=["correlation"])
+        move_together(scored, scores, start, end, in_words("all states"), state)
+        fall_together_section(falls, start, end, in_words("all states"), state)
+        charts.missing_data(fuel_price_left_out(
+            customer_states, set(scores["state"]), by_state, start, end, state))
+        charts.change_box(no_comparison_change(state, fall_rate(falls, None)[2], len(scored),
+                                               len(customer_states)))
 
     # The two lines: one state's index, or the middle state's in each year.
     if state:
@@ -1052,15 +1062,16 @@ def screen_fuel_vs_price() -> None:
         if rows.empty:
             charts.nothing_to_show(f"{state}: it lacks fuel cost or customer price "
                                    f"in some year {start}–{end}")
-            left_out()
+            rest_of_screen()
             return
         if rows["fuel_cost"][start] == 0:  # no starting point: an index would divide by $0
             when = (f"every year {start}–{end}" if (rows["fuel_cost"] == 0).all()
                     else str(start))
+            another = "" if (rows["fuel_cost"] == 0).all() else " or start year"
             st.info(charts.safe(
                 f"{state}'s fuel cost is recorded as $0 in {when}, so it cannot be "
-                "compared with customer price. Choose another state or start year."))
-            left_out()
+                f"compared with customer price. Choose another state{another}."))
+            rest_of_screen()
             return
         lines = rows[["fuel_index", "price_index"]]
         fuel_start, fuel_end = rows["fuel_cost"][start], rows["fuel_cost"][end]
@@ -1117,7 +1128,7 @@ def screen_fuel_vs_price() -> None:
         if len(mine):
             tiles.append({"label": "Move-together score (-1 to 1)",
                           "value": score(mine.iloc[0]), "kind": "text"})
-    else:
+    elif len(scored):
         tiles.append({"label": "States that move together (positive score)", "kind": "text",
                       "value": f"{together} of {len(scored)}"})
     charts.kpi_row(tiles)
@@ -1128,12 +1139,19 @@ def screen_fuel_vs_price() -> None:
     fall_together_section(falls, start, end, in_words("all states"), state)
 
     charts.missing_data(fuel_price_left_out(customer_states, set(scores["state"]),
-                                            set(by_state["state"]), start, end, state))
+                                            by_state, start, end, state))
     charts.change_box(fuel_price_change(price_idx, fuel_idx, rate, whose, start))
 
 
-def fuel_price_left_out(customer_states, fuel_states, complete, start, end, state) -> str:
-    """Screen 5's missing-data line: the states the lines and scores leave out, and why."""
+def fuel_price_left_out(customer_states, fuel_states, by_state, start, end, state,
+                        drawn=True) -> str:
+    """Screen 5's missing-data line: the states the lines and scores leave out, and why.
+
+    by_state: load_indexed_change's rows by state. drawn: False when the selection
+    draws no lines, scores or rates.
+    """
+    complete = set(by_state["state"])
+    zero = by_state[by_state["fuel_cost"] == 0]
     no_fuel = sorted(customer_states - fuel_states)
     incomplete = sorted((customer_states & fuel_states) - complete)
     revenue = load_revenue_left_out(end, state)
@@ -1144,7 +1162,13 @@ def fuel_price_left_out(customer_states, fuel_states, complete, start, end, stat
     if incomplete:
         parts.append(f"{listed(incomplete)} {'lacks' if len(incomplete) == 1 else 'lack'} "
                      f"fuel cost or customer price in some year {start}–{end}")
-    parts.append("these are left out of the lines, scores and rates")
+    if drawn:
+        parts.append("these are left out of the lines, scores and rates")
+    for name, rows in zero[zero["state"].isin(zero.loc[zero["year"] == start, "state"])
+                           ].groupby("state"):
+        when = f"every year {start}–{end}" if len(rows) == end - start + 1 else str(start)
+        parts.append(f"{name}'s fuel cost is recorded as $0 in {when}, so it has no fuel-cost "
+                     "line, although it is counted among the states with both measures")
     if revenue["known"] and revenue["share"] > 0:
         parts.append(f"customer prices use bundled service only, leaving out about "
                      f"{percent(revenue['share'])} of all customer revenue in {end}")
@@ -1152,11 +1176,25 @@ def fuel_price_left_out(customer_states, fuel_states, complete, start, end, stat
     return "; ".join(parts) + "."
 
 
-def nothing_compared_note(customer_states, fuel_states, complete, start, end, state) -> None:
+def nothing_compared_note(customer_states, fuel_states, by_state, start, end, state,
+                          drawn=True) -> None:
     """The missing-data line on its own, for a selection with nothing to draw."""
+    years = "" if drawn else f"listed for {start}–{end}: "
     charts.missing_data(
-        fuel_price_left_out(customer_states, fuel_states, complete, start, end, state)
+        years + fuel_price_left_out(customer_states, fuel_states, by_state, start, end, state,
+                                    drawn)
         + " Any comparison of fuel cost and customer price is association only.")
+
+
+def no_comparison_change(state, rate, scored, customer_states) -> str:
+    """The change box for a state with nothing to compare, citing the all-state figures."""
+    if rate is not None:
+        seen = (f"across all states, when fuel cost fell, customer prices also fell "
+                f"{percent(rate)} of the time")
+    else:
+        seen = f"only {scored} of {customer_states} states can be scored for these years"
+    return (f"don't draw a conclusion about fuel cost and prices in {state}, which can't be "
+            f"compared here; {seen} (association only).")
 
 
 def fuel_price_change(price_idx, fuel_idx, rate, whose, start) -> str:
@@ -1197,6 +1235,13 @@ def move_together(scored, scores, start, end, filters, state=None) -> None:
     changes = end - start
     many = NUMBER_WORDS[changes] if changes < len(NUMBER_WORDS) else str(changes)
     ranked = scored.sort_values("correlation", ascending=False)
+    if ranked.empty:
+        charts.headline(
+            "No state can be scored for these years",
+            f"Correlation of yearly changes in fuel cost and customer price, {filters}: "
+            f"{many} yearly change{'' if changes == 1 else 's'} per state is too few to "
+            "compare.")
+        return
     top, bottom = list(ranked["state"][:3]), list(ranked["state"][::-1][:3])
     charts.headline(
         f"{listed(top)} move together most; {listed(bottom)} least",

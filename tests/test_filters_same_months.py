@@ -112,3 +112,59 @@ def test_ac44_plant_list_shows_left_out_and_new_plants():
     assert shows_money(text, 3.17, "B", 2), "$3.17B of 2024 spend not shown"
     assert re.search(r"\b3 plants?\b[^.\n]*\bnew\b|\bnew\b[^.\n]*\b3 plants?\b", text, re.I), \
         "the 3 plants new in 2025 are not noted"
+
+
+# ------------------------------------------------- review follow-ups (PR #73)
+
+
+def open_year(prefix: str, year_label: str, **filters) -> AppTest:
+    """Open one screen with the Year filter (and any State / Fuel) set."""
+    at = AppTest.from_file(str(APP), default_timeout=120).run()
+    next(r for r in at.radio if r.key == "screen").set_value(SCREENS[prefix]).run()
+    next(s for s in at.selectbox if s.key == f"{prefix}_year").set_value(year_label).run()
+    for name, value in filters.items():
+        next(s for s in at.selectbox if s.key == f"{prefix}_{name}").set_value(value).run()
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def test_ac43_switch_is_hidden_when_a_full_year_is_chosen():
+    at = open_year("s1", "2024")
+    assert not [c for c in at.checkbox if c.key == "s1_same_plants"]
+    assert "plants differ between years" not in page_text(at)
+
+
+def test_ac43_tiles_follow_the_state_filter(engine):
+    from dashboard import metrics
+
+    want = metrics.same_months_tiles(engine, 2025, 2024, state="TX").iloc[0]
+    at = open_year("s1", PARTIAL_2025, state="TX")
+    text = page_text(at)
+    assert shows_money(text, want["spend"] / 1e9, "B", 2) or shows_money(text, want["spend"] / 1e6, "M", 2)
+    assert shows_percent(text, want["spend_change"] * 100)
+
+
+def test_ac43_tiles_say_how_much_energy_has_no_cost_reported(engine):
+    from dashboard import metrics
+
+    want = metrics.same_months_tiles(engine, 2025, 2024).iloc[0]
+    text = page_text(open_2025("s1"))
+    assert "no cost reported" in text
+    assert shows_percent(text, want["unpriced_share"] * 100)
+    assert shows_percent(text, want["base_unpriced_share"] * 100)
+
+
+@pytest.mark.parametrize("prefix", ["s3", "s4", "s6"])
+def test_ac44_plant_list_is_offered_on_screens_3_4_and_6(prefix):
+    text = plant_list_text(open_2025(prefix))
+    assert re.search(r"\b249\b", text) and shows_percent(text, 6.4)
+    assert re.search(r"\b3 plants?\b[^.\n]*\bnew\b", text, re.I)
+
+
+@pytest.mark.parametrize("prefix", ["s3", "s4", "s6"])
+def test_ac43_screens_open_with_their_own_tiles_before_the_comparison(prefix):
+    at = open_2025(prefix)
+    labels = [el.label for el in _leaves(at.main) if type(el).__name__ == "Metric"]
+    assert labels, "no tiles on the screen"
+    assert not labels[0].startswith("Plants compared"), "the comparison comes before the screen's own tiles"
+    assert any(l.startswith("Plants compared") for l in labels)

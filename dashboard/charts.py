@@ -49,6 +49,10 @@ CONTROL_ROOM_CSS = """
   font-family: 'IBM Plex Mono', monospace !important;
 }
 .cr-eyebrow { color: #F5A623; letter-spacing: .14em; font-size: .8rem; }
+/* Make it yours: the dashboard's name and tagline, cover only. */
+.cr-wordmark { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 2.6rem;
+  letter-spacing: .06em; text-transform: uppercase; margin: 0; line-height: 1.1; }
+.cr-tagline { color: #F5A623; font-size: 1.05rem; margin: .2rem 0 .6rem; }
 .cr-move { color: #F5A623; letter-spacing: .12em; font-size: .78rem; font-weight: 600; }
 [data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
   border-top: 3px solid #F5A623 !important;

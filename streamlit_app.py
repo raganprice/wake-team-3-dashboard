@@ -16,7 +16,7 @@ import streamlit as st
 
 from dashboard import charts, db, metrics
 
-st.set_page_config(page_title="Meridian Power fuel procurement", layout="wide")
+st.set_page_config(page_title="Load Dispatch · Meridian Power fuel procurement", layout="wide")
 
 # Shown instead of a technical error when the server is down, unreachable,
 # or too slow (queries stop at 30 seconds).
@@ -418,6 +418,12 @@ def no_cost_reported(tiles: pd.Series, words: str) -> None:
 
 
 
+def question_tabs(labels: list[str]):
+    """Make it yours: one tab per question, each label carrying its key number so
+    nothing the change box cites is hidden behind a closed tab. Use with next()."""
+    return iter(st.tabs([charts.safe(label) for label in labels]))
+
+
 def screen_money() -> None:
     year, state, fuel, words = year_state_fuel("s1")
     same_plants = same_plants_switch("s1", year)
@@ -491,7 +497,7 @@ def screen_money() -> None:
         labels.append(f"Top {top_n} pairs · {charts.fmt(top_share, 'percent')} of spend")
     labels.append("Above the going rate · " + (charts.fmt(total_above, "money")
                                                if len(above) else "none"))
-    tabs = iter(st.tabs([charts.safe(label) for label in labels]))
+    tabs = question_tabs(labels)
 
     # Q1: which fuels carry the spend.
     with next(tabs):
@@ -874,9 +880,21 @@ def screen_gas_vs_coal() -> None:
             "versus": f"vs {int(first['gas_leads'])} in {start}"})
     charts.kpi_row(tiles)
 
-    gas_vs_coal_lead(start, end, state, wide, overtake)
-    fuel_prices(start, end, state, by_fuel, rated, by_state)
-    price_or_mix(start, end, state, mix, total)
+    gas_change = rated[rated["fuel"] == "natural_gas"]["pct"]
+    mix_label = "Price or mix"
+    if total is not None and not zero_price(total):
+        mix_label += f" · net {signed(total['price_end'] - total['price_start'])} per MMBtu"
+    tabs = question_tabs([
+        f"Gas vs coal · gas {percent(gas[end])} in {end}",
+        "Fuel prices" + (f" · gas {gas_change.iloc[0]:+.1%}" if len(gas_change) else ""),
+        mix_label,
+    ])
+    with next(tabs):
+        gas_vs_coal_lead(start, end, state, wide, overtake)
+    with next(tabs):
+        fuel_prices(start, end, state, by_fuel, rated, by_state)
+    with next(tabs):
+        price_or_mix(start, end, state, mix, total)
     missing_cost_by_year(start, end, state, shares)
     charts.change_box(gas_vs_coal_change(
         start, end, state, gas[end], rated[rated["fuel"] == "natural_gas"],
@@ -1090,58 +1108,67 @@ def screen_suppliers() -> None:
     ])
     same_months_section(year, state, fuel, same_plants)
 
-    # Q7: who the top suppliers are. Unattributed has no supplier, so it is
-    # shown on its own line and never ranked (spec M7).
-    charts.headline(
-        f"The top {top_n} named suppliers hold {charts.exact(top5, 'percent', '')}, led by "
-        f"{lead['supplier']} ({charts.exact(lead['share'], 'percent', '')})",
-        f"Share of the {energy(unattributed['named_mmbtu'])} MMBtu delivered by named "
-        f"suppliers, {words}; top {min(10, len(share))} of {len(share):,} named suppliers. "
-        "Names are matched ignoring case, spacing and punctuation.",
-    )
-    top = share.head(10)
-    charts.show(charts.ranked_bar(top, "supplier", "share", kind="percent"))
-    st.markdown(charts.safe(
-        f"**{UNATTRIBUTED}** (no supplier named, so not ranked): "
-        f"{charts.fmt(unattributed['unattributed_share'] or 0, 'percent')} of all energy, "
-        f"{energy(unattributed['unattributed_mmbtu'])} of "
-        f"{energy(unattributed['total_mmbtu'])} MMBtu."
-    ))
-    table({
-        "Supplier": top["supplier"],
-        "Energy (MMBtu)": [energy(v) for v in top["mmbtu"]],
-        "Share of named energy": [charts.exact(v, "percent", "") for v in top["share"]],
-    })
+    risk = risk.assign(name=risk["fuel"].map(FUEL_NAME))
+    worst = risk.loc[risk["mmbtu"].idxmax()]
+    labels = [f"Top suppliers · top {top_n} hold {charts.exact(top5, 'percent', '')}"]
+    if len(now):
+        labels.append(f"Concentration · {concentration_tile(rose, compared, since)}")
+    labels.append(f"If the largest supplier fails · {energy(worst['mmbtu'])} MMBtu")
+    tabs = question_tabs(labels)
+
+    with next(tabs):
+        # Q7: who the top suppliers are. Unattributed has no supplier, so it is
+        # shown on its own line and never ranked (spec M7).
+        charts.headline(
+            f"The top {top_n} named suppliers hold {charts.exact(top5, 'percent', '')}, led by "
+            f"{lead['supplier']} ({charts.exact(lead['share'], 'percent', '')})",
+            f"Share of the {energy(unattributed['named_mmbtu'])} MMBtu delivered by named "
+            f"suppliers, {words}; top {min(10, len(share))} of {len(share):,} named suppliers. "
+            "Names are matched ignoring case, spacing and punctuation.",
+        )
+        top = share.head(10)
+        charts.show(charts.ranked_bar(top, "supplier", "share", kind="percent"))
+        st.markdown(charts.safe(
+            f"**{UNATTRIBUTED}** (no supplier named, so not ranked): "
+            f"{charts.fmt(unattributed['unattributed_share'] or 0, 'percent')} of all energy, "
+            f"{energy(unattributed['unattributed_mmbtu'])} of "
+            f"{energy(unattributed['total_mmbtu'])} MMBtu."
+        ))
+        table({
+            "Supplier": top["supplier"],
+            "Energy (MMBtu)": [energy(v) for v in top["mmbtu"]],
+            "Share of named energy": [charts.exact(v, "percent", "") for v in top["share"]],
+        })
 
     # Q8: how concentrated each fuel is, and whether it is rising.
     if len(now):
-        concentration_section(trend, by_fuel, now, base, fewer, year, state, fuel)
+        with next(tabs):
+            concentration_section(trend, by_fuel, now, base, fewer, year, state, fuel)
 
-    # Q9: what is exposed if each fuel's largest supplier had a bad year.
-    risk = risk.assign(name=risk["fuel"].map(FUEL_NAME))
-    worst = risk.loc[risk["mmbtu"].idxmax()]
-    charts.headline(
-        f"If {worst['supplier']} had a bad year, {energy(worst['mmbtu'])} MMBtu and "
-        f"{charts.exact(worst['spend'], 'money', 'M')} of {worst['name'].lower()} is exposed",
-        f"Each fuel's largest named supplier by MMBtu, {words}: the energy it delivered and "
-        "its spend (priced deliveries). A plant relies on one supplier when one named "
-        "supplier delivers more than half of that plant's named energy for the fuel; this "
-        "excludes Unattributed energy. Exposure only: the data shows who delivered, not "
-        "who else could have.",
-    )
+    with next(tabs):
+        # Q9: what is exposed if each fuel's largest supplier had a bad year.
+        charts.headline(
+            f"If {worst['supplier']} had a bad year, {energy(worst['mmbtu'])} MMBtu and "
+            f"{charts.exact(worst['spend'], 'money', 'M')} of {worst['name'].lower()} is exposed",
+            f"Each fuel's largest named supplier by MMBtu, {words}: the energy it delivered and "
+            "its spend (priced deliveries). A plant relies on one supplier when one named "
+            "supplier delivers more than half of that plant's named energy for the fuel; this "
+            "excludes Unattributed energy. Exposure only: the data shows who delivered, not "
+            "who else could have.",
+        )
 
-    def relying(f):
-        if f not in single.index:
-            return "–"
-        return f"{int(single.at[f, 'over_half'])} of {int(single.at[f, 'pairs'])}"
+        def relying(f):
+            if f not in single.index:
+                return "–"
+            return f"{int(single.at[f, 'over_half'])} of {int(single.at[f, 'pairs'])}"
 
-    table({
-        "Fuel": risk["name"],
-        "Largest supplier": risk["supplier"],
-        "Energy (MMBtu)": [energy(v) for v in risk["mmbtu"]],
-        "Spend": [charts.exact(v, "money", "M") for v in risk["spend"]],
-        "Plants relying on one supplier": [relying(f) for f in risk["fuel"]],
-    })
+        table({
+            "Fuel": risk["name"],
+            "Largest supplier": risk["supplier"],
+            "Energy (MMBtu)": [energy(v) for v in risk["mmbtu"]],
+            "Spend": [charts.exact(v, "money", "M") for v in risk["spend"]],
+            "Plants relying on one supplier": [relying(f) for f in risk["fuel"]],
+        })
 
     charts.missing_data(
         f"{UNATTRIBUTED} is {charts.fmt(unattributed['unattributed_share'] or 0, 'percent')} "
@@ -1593,10 +1620,23 @@ def screen_contract() -> None:
     contract_tiles(year, state, fuel, one, ten, swings)
     same_months_section(year, state, fuel, same_plants)
 
-    tolling_no_cost = price_section(now, history, year, words)
-    unlabelled, unlabelled_mmbtu = unlabelled_line(now, year)
-    costlier = plants_section(gaps, one, words)
-    savings_section(costlier, one, ten, swings, words, ten_words)
+    wide = prices_by_kind(now).droplevel("year")
+    fuel_gaps = (wide["contract"] - wide["spot"]).dropna()
+    dearer = int((fuel_gaps > 0).sum())
+    n_costlier = int((gaps["saving"] > 0).sum()) if one["comparisons"] else 0
+    tabs = question_tabs([
+        "Contract vs spot · " + (f"contract dearer for {dearer} of {len(fuel_gaps)} fuels"
+                                 if len(fuel_gaps) else "no comparison"),
+        f"Plants paying more on contract · {n_costlier}",
+        "Saving at spot · " + (millions(one["saving"]) if one["comparisons"] else "none estimated"),
+    ])
+    with next(tabs):
+        tolling_no_cost = price_section(now, history, year, words)
+        unlabelled, unlabelled_mmbtu = unlabelled_line(now, year)
+    with next(tabs):
+        costlier = plants_section(gaps, one, words)
+    with next(tabs):
+        savings_section(costlier, one, ten, swings, words, ten_words)
 
     tiles = load_spend_tiles(year, state, fuel).iloc[0]
     missing = [
@@ -1785,10 +1825,17 @@ def screen_fuel_vs_price() -> None:
                       "value": f"{together} of {len(scored)}"})
     charts.kpi_row(tiles)
 
-    index_chart(lines, fuel_idx, price_idx, state, whose, start, filters)
+    labels = [f"Price vs fuel cost · price {price_pct}, fuel {fuel_pct}",
+              "Move together" + (f" · {together} of {len(scored)} states" if len(scored) else "")]
+    labels.append("Fall together" + (f" · {percent(rate)}" if rate is not None else ""))
+    tabs = question_tabs(labels)
+    with next(tabs):
+        index_chart(lines, fuel_idx, price_idx, state, whose, start, filters)
     # The ranking and the fall-together table compare all states; a chosen state is marked.
-    move_together(scored, scores, start, end, in_words("all states"), state)
-    fall_together_section(falls, start, end, in_words("all states"), state)
+    with next(tabs):
+        move_together(scored, scores, start, end, in_words("all states"), state)
+    with next(tabs):
+        fall_together_section(falls, start, end, in_words("all states"), state)
 
     charts.missing_data(fuel_price_left_out(customer_states, set(scores["state"]),
                                             by_state, start, end, state))
@@ -2181,9 +2228,18 @@ def screen_tie_out() -> None:
     tie_out_takeaway(total, unpriced, spend, estimate, words)
     tie_out_tiles(total, lines, gaps.loc["unattributed", "share"], spend, estimate)
     same_months_section(year, state, fuel, same_plants)
-    compare_section(total, int(lines.loc["zero_cost", "deliveries"]), spend, words)
-    bridge_section(lines, estimate, words)
-    gaps_section(gaps, lines, words)
+    tabs = question_tabs([
+        f"Compare with Finance · {spend}",
+        "Bridge · " + (f"about {estimate} unpriced (estimate)" if unpriced["deliveries"]
+                       else "every delivery priced"),
+        f"What can't be known · {share_words(gaps.loc['unattributed', 'share'])} unattributed",
+    ])
+    with next(tabs):
+        compare_section(total, int(lines.loc["zero_cost", "deliveries"]), spend, words)
+    with next(tabs):
+        bridge_section(lines, estimate, words)
+    with next(tabs):
+        gaps_section(gaps, lines, words)
 
     charts.missing_data("covered in full above.")
     if cost_unknown(total):
@@ -2366,6 +2422,9 @@ database meridian_power</p>
 def screen_cover():
     st.markdown("<p class='cr-eyebrow'>MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM"
                 " · DATABASE meridian_power</p>", unsafe_allow_html=True)
+    st.markdown("<p class='cr-wordmark'>Load Dispatch</p>"
+                "<p class='cr-tagline'>Every fuel dollar, routed where it should go.</p>",
+                unsafe_allow_html=True)
     st.markdown(power_line(), unsafe_allow_html=True)
     charts.takeaway("Three moves for next year's fuel plan")
     st.caption(f"From {MOVE_YEAR} deliveries, the last full year. "

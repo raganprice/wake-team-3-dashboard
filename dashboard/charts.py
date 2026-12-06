@@ -109,6 +109,40 @@ CONTROL_ROOM_CSS = """
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child { justify-content: flex-start; border-color: #F5A623 !important; }
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child > div {
   background: #F5A623 !important; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); }
+.cr-tag { margin-left: .9rem; padding: .12rem .5rem; border: 1px solid #F5A623;
+  border-radius: 3px; background: #1E1A10; letter-spacing: .1em; }
+/* Headline tiles as panel gauges: recessed, monospace, a lit amber top edge. */
+[data-testid="stMain"] [data-testid="stMetric"] {
+  background: #0E1626; border: 1px solid #22304A; border-top: 2px solid #F5A623;
+  border-radius: 4px; padding: .7rem .9rem; box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
+[data-testid="stMain"] [data-testid="stMetricLabel"] {
+  font-family: 'IBM Plex Mono', monospace; text-transform: uppercase;
+  letter-spacing: .08em; font-size: .72rem; color: #8A99B2; }
+/* On the cover the card is the panel already: its number stands bare. */
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) [data-testid="stMetric"] {
+  background: none; border: none; box-shadow: none; padding: 0; }
+/* "Next circuit": a plug on the right slides into a socket on the button's
+   edge on hover, and the button glows. */
+.st-key-nav_next button {
+  position: relative; justify-content: flex-start; padding-right: 4.6rem;
+  overflow: hidden; transition: box-shadow .35s ease; }
+.st-key-nav_next button::after {
+  content: ""; position: absolute; right: 1.55rem; top: 50%; width: 2.2rem; height: 1.1rem;
+  transform: translate(0, -50%); transition: transform .35s ease; z-index: 1;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path d='M0 10H12' stroke='%230B1220' stroke-width='2.5'/><rect x='12' y='3' width='14' height='14' rx='2.5' fill='%230B1220'/><rect x='26' y='6' width='9' height='2.6' rx='1' fill='%230B1220'/><rect x='26' y='11.4' width='9' height='2.6' rx='1' fill='%230B1220'/></svg>") no-repeat center / contain; }
+.st-key-nav_next button::before {
+  content: ""; position: absolute; right: 0; top: 50%; width: .8rem; height: 1.5rem;
+  transform: translateY(-50%); z-index: 2; transition: filter .35s ease;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 26'><rect width='14' height='26' rx='2.5' fill='%230B1220'/><rect x='2' y='8' width='8' height='2.6' rx='1' fill='%233A4A66'/><rect x='2' y='15.4' width='8' height='2.6' rx='1' fill='%233A4A66'/></svg>") no-repeat center / contain; }
+.st-key-nav_next button:hover { box-shadow: 0 0 16px 2px rgba(245,166,35,.5); }
+.st-key-nav_next button:hover::after { transform: translate(.62rem, -50%); }
+.st-key-nav_next button:hover::before {
+  filter: drop-shadow(0 0 4px rgba(245,166,35,.9));
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 26'><rect width='14' height='26' rx='2.5' fill='%230B1220'/><rect x='2' y='8' width='8' height='2.6' rx='1' fill='%23FFE3A3'/><rect x='2' y='15.4' width='8' height='2.6' rx='1' fill='%23FFE3A3'/></svg>"); }
+@media (prefers-reduced-motion: reduce) {
+  .st-key-nav_next button::after { transition: none; }
+  .st-key-nav_next button:hover::after { transform: translate(0, -50%); }
+}
 /* "What we'd change & why": an action panel with an amber edge. */
 [class*="st-key-cr_action"] [data-testid="stAlertContainer"] {
   background: #1E1A10 !important; border-left: 4px solid #F5A623; color: #F3E6C8; }
@@ -121,10 +155,12 @@ def control_room() -> None:
     st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
 
 
-def circuit_label(number: int, name: str) -> None:
-    """The small label that opens each screen: a lit lamp and the circuit's name."""
+def circuit_label(number: int, name: str, move: str | None = None) -> None:
+    """The small label that opens each screen: a lit lamp, the circuit's name
+    and, on a screen that proves one of the cover's moves, which one."""
+    tag = f"<span class='cr-tag'>⚡ BACKS {move.upper()}</span>" if move else ""
     st.markdown(f"<p class='cr-eyebrow'><span class='cr-lamp'></span>"
-                f"CIRCUIT {number:02d} · {name.upper()}</p>", unsafe_allow_html=True)
+                f"CIRCUIT {number:02d} · {name.upper()}{tag}</p>", unsafe_allow_html=True)
 
 
 def _kind(kind: str, largest: float) -> str:

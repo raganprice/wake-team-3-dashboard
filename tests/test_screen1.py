@@ -91,6 +91,11 @@ def chart_labels(at):
 
 def _element_text(el) -> str:
     kind = type(el).__name__
+    # The navigation row under the change box ("Three moves", "Next circuit")
+    # moves between screens; it is not content. AC42 change approved by
+    # Kylie Judy (student), 2026-12-06, in Make it yours.
+    if kind == "Button" and str(getattr(el, "key", "") or "").startswith("nav_"):
+        return ""
     if kind == "Metric":
         return f"{el.label} {el.value} {el.delta or ''}"
     if kind == "Dataframe":

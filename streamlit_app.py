@@ -2252,6 +2252,33 @@ def load_move_going_rate(year):
 
 def _go_to(screen: str) -> None:
     st.session_state["screen"] = screen
+    st.session_state["cr_scroll_top"] = True
+
+
+# The screens that prove a move on the cover, and which move.
+BACKS_MOVE = {SCREENS[3]: "Move 1 · Contracts", SCREENS[2]: "Move 2 · Suppliers",
+              SCREENS[0]: "Move 3 · Where to look first"}
+
+
+def scroll_to_top() -> None:
+    """After a jump between screens, start the new screen at its top."""
+    st.html("<script>(document.querySelector('[data-testid=\"stMain\"]')"
+            " || document.documentElement).scrollTo(0, 0); window.scrollTo(0, 0);</script>",
+            unsafe_allow_javascript=True)
+
+
+def navigation_row(screen: str) -> None:
+    """Under the change box: back to the three moves, or on to the next circuit.
+    On the cover, only the way into the first circuit."""
+    i = SCREENS.index(screen) if screen in SCREENS else -1
+    back, ahead = st.columns(2)
+    if screen != COVER:
+        back.button("← The three moves", key="nav_cover", on_click=_go_to, args=(COVER,))
+    if i + 1 < len(SCREENS):
+        nxt = SCREENS[i + 1]
+        n, name = nxt.split(" ", 1)
+        ahead.button(f"**Next** · {int(n):02d} {name}", key="nav_next", type="primary",
+                     on_click=_go_to, args=(nxt,), width="stretch")
 
 
 def three_moves(c, s, g) -> list[dict]:
@@ -2369,7 +2396,10 @@ PAGES = {COVER: screen_cover} | dict(zip(SCREENS, [screen_money, screen_gas_vs_c
                            screen_contract, screen_fuel_vs_price, screen_tie_out]))
 choice = st.sidebar.radio("Screen", [COVER] + SCREENS, key="screen")
 charts.control_room()
+if st.session_state.pop("cr_scroll_top", False):
+    scroll_to_top()
 if choice != COVER:
     number, name = choice.split(" ", 1)
-    charts.circuit_label(int(number), name)
+    charts.circuit_label(int(number), name, BACKS_MOVE.get(choice))
 PAGES[choice]()
+navigation_row(choice)

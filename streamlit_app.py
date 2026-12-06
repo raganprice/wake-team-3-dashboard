@@ -8,6 +8,7 @@ Filters (dropdowns, sliders, dates) pass values to the queries as parameters.
 """
 
 import html
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -2204,8 +2205,61 @@ CONTROL_ROOM_CSS = """
 [data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
   border-top: 3px solid #F5A623 !important;
 }
+.cr-banner svg { width: 100%; height: 110px; display: block; }
+.cr-banner .wire { fill: none; stroke: #3A4A66; stroke-width: 1.5; }
+.cr-banner .tw { fill: none; stroke: #4A5B78; stroke-width: 2; }
+.cr-banner .pulse { fill: none; stroke: #F5A623; stroke-width: 3; filter: url(#glow);
+  stroke-dasharray: 70 2100; stroke-dashoffset: 2170; animation: cr-run 3.2s linear infinite; }
+.cr-banner .p1 { animation-delay: 1.1s; } .cr-banner .p2 { animation-delay: 2.2s; }
+.cr-banner .bolt { fill: #FFD27A; filter: url(#glow); opacity: 0;
+  animation: cr-flash 7s steps(1) infinite; }
+@keyframes cr-run { to { stroke-dashoffset: 0; } }
+@keyframes cr-flash { 0%, 91% { opacity: 0; } 92% { opacity: 1; } 93% { opacity: .2; }
+  94% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-banner .pulse, .cr-banner .bolt { animation: none; }
+}
 </style>
 """
+
+
+def _tower(c: int) -> str:
+    """One transmission tower, drawn in outline at x = c."""
+    return (f"<path class='tw' d='M{c-24},118 L{c-5},8 L{c+5},8 L{c+24},118 "
+            f"M{c-36},30 L{c+36},30 M{c-28},50 L{c+28},50 "
+            f"M{c-20},118 L{c+11},75 L{c-15},75 L{c+8},50 L{c-8},50 L{c+5},30 "
+            f"M{c+20},118 L{c-11},75 M{c+15},75 L{c-8},50'/>")
+
+
+def power_line() -> str:
+    """The cover's banner: towers, wires, a pulse of current and a lightning flicker.
+
+    Decoration for the cover only, never on a chart. Still for viewers who
+    ask their computer for reduced motion.
+    """
+    towers = [150, 600, 1050]
+    wires = []
+    for dx, y in ((-36, 30), (36, 30), (0, 8)):
+        d = f"M0,{y + 14}"
+        prev = 0
+        for c in towers + [1200]:
+            x = c + dx if c != 1200 else 1200
+            d += f" Q{(prev + x) / 2:.0f},{y + 46} {x},{y if c != 1200 else y + 14}"
+            prev = x
+        wires.append(d)
+    lines = "".join(f"<path class='wire' d='{d}'/>" for d in wires)
+    pulses = "".join(f"<path class='pulse p{i}' d='{d}'/>" for i, d in enumerate(wires))
+    bolt = "<path class='bolt' d='M842,0 L826,34 L840,34 L818,74 L850,28 L836,28 L852,0 Z'/>"
+    return f"""<div class="cr-banner"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"
+ role="img" aria-label="Power lines carrying current">
+<defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/>
+<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+{lines}{''.join(_tower(c) for c in towers)}{pulses}{bolt}</svg></div>"""
+
+
+@st.cache_data(ttl=600)
+def load_move_total_spend(year):
+    return float(metrics.spend_tiles(db.get_engine(), year, None, None).iloc[0]["spend"])
 
 
 @st.cache_data(ttl=600)
@@ -2269,7 +2323,7 @@ def meeting_script(moves: list[dict]) -> str:
     return "\n\n".join(lines)
 
 
-def one_pager(moves: list[dict]) -> str:
+def one_pager(moves: list[dict], total_spend: float, today: date) -> str:
     """The script as a printable page to bring into the budget review."""
     cards = "".join(
         f"<section><p class='tag'>{html.escape(m['tag'])}</p>"
@@ -2285,10 +2339,15 @@ section{{border-top:4px solid #F5A623;padding:12px 0 8px;margin-bottom:12px}}
 .big{{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;margin:4px 0}}
 .big span{{font-family:'IBM Plex Sans',Arial;font-size:15px;font-weight:400;color:#5C6B82}}
 .risk{{color:#5C6B82;font-size:14px}}
+.total{{font-size:17px;margin:0 0 20px}} .total b{{font-family:'IBM Plex Mono',monospace}}
 </style></head><body>
+<p class="tag">PREPARED FOR BILLY BOB, DIRECTOR OF FUEL PROCUREMENT ·
+{today:%B} {today.day}, {today.year}</p>
 <h1>Three moves for next year's fuel plan</h1>
 <p class="sub">Meridian Power fuel procurement · from {MOVE_YEAR} deliveries ·
-database meridian_power</p>{cards}
+database meridian_power</p>
+<p class="total">Total fuel spend in {MOVE_YEAR}: <b>{charts.fmt(total_spend, "money")}</b></p>
+{cards}
 <p class="risk">Every number ties out on Screen 6 of the dashboard.</p></body></html>"""
 
 
@@ -2296,6 +2355,7 @@ def screen_cover():
     st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
     st.markdown("<p class='cr-eyebrow'>MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM"
                 " · DATABASE meridian_power</p>", unsafe_allow_html=True)
+    st.markdown(power_line(), unsafe_allow_html=True)
     charts.takeaway("Three moves for next year's fuel plan")
     st.caption(f"From {MOVE_YEAR} deliveries, the last full year. "
                "Each move links to the screen that proves it.")
@@ -2314,7 +2374,8 @@ def screen_cover():
     st.subheader("Say it in the meeting")
     with st.expander("Your 60-second script"):
         st.markdown(charts.safe(meeting_script(moves)))
-    st.download_button("Download the one-page brief", one_pager(moves),
+    st.download_button("Download the one-page brief",
+                       one_pager(moves, load_move_total_spend(MOVE_YEAR), date.today()),
                        file_name="meridian-three-moves.html", mime="text/html")
 
     st.subheader("The brief")

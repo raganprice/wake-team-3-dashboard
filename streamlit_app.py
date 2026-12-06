@@ -1239,8 +1239,8 @@ def move_together(scored, scores, start, end, filters, state=None) -> None:
         charts.headline(
             "No state can be scored for these years",
             f"Correlation of yearly changes in fuel cost and customer price, {filters}: "
-            f"{many} yearly change{'' if changes == 1 else 's'} per state is too few to "
-            "compare.")
+            f"{many} yearly change{'' if changes == 1 else 's'} per state. A score needs "
+            "at least three yearly changes (four years or more).")
         return
     top, bottom = list(ranked["state"][:3]), list(ranked["state"][::-1][:3])
     charts.headline(

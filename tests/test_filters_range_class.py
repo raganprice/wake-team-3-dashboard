@@ -160,3 +160,15 @@ def test_ac42_a_state_with_nothing_to_compare_still_ends_with_the_change_box(sta
     assert "move together most" in text
     assert "When fuel cost fell, customer price also fell" in text
     assert_ends_with_cited_change_box(at)
+
+
+def test_ac36_a_range_with_two_yearly_changes_ranks_no_states_and_says_why(engine):
+    # Spec M16 (approved by Scott Robinson): fewer than three yearly changes, no scores.
+    assert metrics.co_movement(engine, 2022, 2024)["correlation"].isna().all()
+    assert metrics.co_movement(engine, 2021, 2024)["correlation"].notna().any()
+
+    at = screen5.open_screen("2022", "2024")
+    text = screen5.text_of(at)
+    assert "No state can be scored" in text
+    assert "at least three yearly changes" in text
+    assert "move together most" not in text

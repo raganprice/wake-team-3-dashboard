@@ -1026,12 +1026,11 @@ def screen_fuel_vs_price() -> None:
         st.info("Pick an end year after the start year to see how fuel cost and prices moved.")
         # No range to describe, so the missing states are listed for all the years offered.
         first, last = int(TREND_YEARS[0]), int(TREND_YEARS[-1])
-        charts.missing_data(fuel_price_left_out(
+        nothing_compared_note(
             set(load_customer_price(first, last, cls, False)["state"]),
             set(load_co_movement(first, last, cls)["state"]),
             set(load_indexed_change(first, last, cls, False)["state"]),
             first, last, state)
-            + " Any comparison of fuel cost and customer price is association only.")
         return
 
     by_state = load_indexed_change(start, end, cls, False)
@@ -1044,10 +1043,8 @@ def screen_fuel_vs_price() -> None:
     filters = in_words(state or "all states")
 
     def left_out():
-        """The missing-data line on its own, for a selection with nothing to draw."""
-        charts.missing_data(fuel_price_left_out(
-            customer_states, set(scores["state"]), set(by_state["state"]), start, end, state)
-            + " Any comparison of fuel cost and customer price is association only.")
+        nothing_compared_note(customer_states, set(scores["state"]), set(by_state["state"]),
+                              start, end, state)
 
     # The two lines: one state's index, or the middle state's in each year.
     if state:
@@ -1153,6 +1150,13 @@ def fuel_price_left_out(customer_states, fuel_states, complete, start, end, stat
                      f"{percent(revenue['share'])} of all customer revenue in {end}")
     parts.append("no 2025, because customer data ends in 2024")
     return "; ".join(parts) + "."
+
+
+def nothing_compared_note(customer_states, fuel_states, complete, start, end, state) -> None:
+    """The missing-data line on its own, for a selection with nothing to draw."""
+    charts.missing_data(
+        fuel_price_left_out(customer_states, fuel_states, complete, start, end, state)
+        + " Any comparison of fuel cost and customer price is association only.")
 
 
 def fuel_price_change(price_idx, fuel_idx, rate, whose, start) -> str:

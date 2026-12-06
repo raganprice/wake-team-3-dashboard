@@ -455,18 +455,22 @@ def screen_money() -> None:
         return tiles[column] - prior[column]
 
     versus = f"vs {year - 1}"
+    # A share's change is written "down from 0.3% in 2023": "-0.1%" would read as percent growth.
+    unpriced = {"label": "Energy with no cost reported", "value": tiles["unpriced_share"],
+                "kind": "percent"}
+    if prior is not None and pd.notna(prior["unpriced_share"]) and pd.notna(tiles["unpriced_share"]):
+        unpriced["was"] = {"value": prior["unpriced_share"], "when": f"in {year - 1}"}
     charts.kpi_row([
         {"label": "Fuel spend", "value": tiles["spend"], "kind": "money",
          "delta": change("spend"), "versus": versus},
         {"label": "Energy bought (MMBtu)", "value": tiles["mmbtu"], "kind": "count",
          "delta": change("mmbtu"), "versus": versus},
-        {"label": "Cost per MMBtu", "value": tiles["cost_per_mmbtu"], "kind": "money",
+        {"label": "Cost per MMBtu", "value": tiles["cost_per_mmbtu"], "kind": "price",
          "delta": change("cost_per_mmbtu"), "versus": versus},
-        {"label": "Energy with no cost reported", "value": tiles["unpriced_share"],
-         "kind": "percent", "delta": change("unpriced_share"), "versus": versus},
+        unpriced,
     ])
     if year == metrics.PARTIAL_YEAR:
-        st.caption("2025 is partial (Jan–Nov), so the tiles above show no change against 2024; "
+        st.caption("Partial: Jan–Nov, preliminary. The 2025 tiles above show no change against 2024; "
                    "the like-for-like comparison is just below.")
         same_months_section(year, state, fuel, same_plants)
     st.caption(charts.safe(
@@ -1036,27 +1040,31 @@ def screen_suppliers() -> None:
 
     # Tiles. Each against last year; 2025 is partial (Jan–Nov), so, as on
     # Screen 1, its tiles show no change against a full 2024.
-    top5_delta = unattributed_delta = single_delta = None
+    # A share's change is written "up from 41.1% in 2023", never "+1.0%": that would read as growth.
+    top5_delta = single_delta = None
+    top5_arrow = "auto"
+    unattributed_was = None
     if FIRST_YEAR < year < 2025:
         versus = f"vs {year - 1}"
         # No named deliveries last year: show no comparison, not a change from zero.
         prior_share = load_supplier_share(year - 1, state, fuel)
         if not prior_share.empty:
-            change = top5 - prior_share["share"].head(5).sum()
-            top5_delta = with_sign(change, f"{abs(change):.2%} {versus}")
+            before = prior_share["share"].head(5).sum()
+            move = "unchanged from" if top5 == before else ("up from" if top5 > before else "down from")
+            top5_arrow = "off" if top5 == before else ("up" if top5 > before else "down")
+            top5_delta = f"{move} {charts.exact(before, 'percent', '')} in {year - 1}"
         prior_u = load_unattributed(year - 1, state, fuel).iloc[0]["unattributed_share"]
         if pd.notna(prior_u) and pd.notna(unattributed["unattributed_share"]):
-            unattributed_delta = unattributed["unattributed_share"] - prior_u
+            unattributed_was = {"value": prior_u, "when": f"in {year - 1}"}
         prior_single = load_single_supplier(year - 1, state, fuel)
         if not prior_single.empty:
             change = over - int(prior_single["over_half"].sum())
             single_delta = with_sign(change, f"{abs(change):,} {versus}")
     charts.kpi_row([
         {"label": f"Top-{top_n} supplier share", "kind": "text",
-         "value": charts.exact(top5, "percent", ""), "delta": top5_delta},
+         "value": charts.exact(top5, "percent", ""), "delta": top5_delta, "arrow": top5_arrow},
         {"label": "Unattributed energy", "kind": "percent",
-         "value": unattributed["unattributed_share"] or 0,
-         "delta": unattributed_delta, "versus": f"vs {year - 1}"},
+         "value": unattributed["unattributed_share"] or 0, "was": unattributed_was},
         # A plant burning two fuels counts once per fuel: the tile counts pairs.
         {"label": "Plant-and-fuel pairs on one supplier", "kind": "text",
          "value": f"{over:,} of {total_pairs:,}", "delta": single_delta},

@@ -115,8 +115,12 @@ def kpi_row(tiles: list[dict]) -> None:
         delta, arrow = None, "auto"
         if tile.get("was") is not None:
             before = tile["was"]["value"]
-            arrow = "up" if tile["value"] >= before else "down"
-            delta = f"{arrow} from {fmt(before, tile['kind'])} {tile['was']['when']}"
+            if tile["value"] == before:  # no change: say so, with no arrow
+                arrow, wording = "off", "unchanged from"
+            else:
+                arrow = "up" if tile["value"] > before else "down"
+                wording = f"{arrow} from"
+            delta = f"{wording} {fmt(before, tile['kind'])} {tile['was']['when']}"
         elif tile.get("delta") is not None:
             change = float(tile["delta"])
             sign = "+" if change >= 0 else "-"

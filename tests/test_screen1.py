@@ -162,6 +162,12 @@ def test_ac1_tiles_show_spend_energy_and_cost_per_mmbtu_2024():
     assert "priced" in text.lower(), "the $/MMBtu tile must say it uses priced deliveries only"
 
 
+def test_ac1_cost_per_mmbtu_tile_itself_reads_2_699():
+    """The tile, not just the page, shows $2.699 (cents would round it to $2.70)."""
+    tile = next(m for m in open_screen().metric if m.label == "Cost per MMBtu")
+    assert tile.value == "$2.699", f"cost tile reads {tile.value}, spec AC-1 says $2.699"
+
+
 def test_ac2_spend_by_fuel_amounts_and_shares_2024():
     at = open_screen()
     text = page_text(at)

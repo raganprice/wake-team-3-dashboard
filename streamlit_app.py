@@ -1024,6 +1024,14 @@ def screen_fuel_vs_price() -> None:
     cls = CLASSES[class_choice]
     if start >= end:
         st.info("Pick an end year after the start year to see how fuel cost and prices moved.")
+        # No range to describe, so the missing states are listed for all the years offered.
+        first, last = int(TREND_YEARS[0]), int(TREND_YEARS[-1])
+        charts.missing_data(fuel_price_left_out(
+            set(load_customer_price(first, last, cls, False)["state"]),
+            set(load_co_movement(first, last, cls)["state"]),
+            set(load_indexed_change(first, last, cls, False)["state"]),
+            first, last, state)
+            + " Any comparison of fuel cost and customer price is association only.")
         return
 
     by_state = load_indexed_change(start, end, cls, False)
@@ -1035,12 +1043,27 @@ def screen_fuel_vs_price() -> None:
             f", {class_choice.lower()} customers" if cls else ", all customer classes")
     filters = in_words(state or "all states")
 
+    def left_out():
+        """The missing-data line on its own, for a selection with nothing to draw."""
+        charts.missing_data(fuel_price_left_out(
+            customer_states, set(scores["state"]), set(by_state["state"]), start, end, state)
+            + " Any comparison of fuel cost and customer price is association only.")
+
     # The two lines: one state's index, or the middle state's in each year.
     if state:
         rows = by_state[by_state["state"] == state].set_index("year")
         if rows.empty:
             charts.nothing_to_show(f"{state}: it lacks fuel cost or customer price "
                                    f"in some year {start}–{end}")
+            left_out()
+            return
+        if rows["fuel_cost"][start] == 0:  # no starting point: an index would divide by $0
+            when = (f"every year {start}–{end}" if (rows["fuel_cost"] == 0).all()
+                    else str(start))
+            st.info(charts.safe(
+                f"{state}'s fuel cost is recorded as $0 in {when}, so it cannot be "
+                "compared with customer price. Choose another state or start year."))
+            left_out()
             return
         lines = rows[["fuel_index", "price_index"]]
         fuel_start, fuel_end = rows["fuel_cost"][start], rows["fuel_cost"][end]
@@ -1049,6 +1072,7 @@ def screen_fuel_vs_price() -> None:
     else:
         if by_state.empty:
             charts.nothing_to_show(filters)
+            left_out()
             return
         lines = by_state.groupby("year")[["fuel_index", "price_index"]].median()
         nation = load_indexed_change(start, end, cls, True).set_index("year")

@@ -149,6 +149,22 @@ def load_contract_vs_spot(start_year, end_year, state):
 
 
 @st.cache_data(ttl=600)
+def load_same_months_tiles(year, state, fuel, same_plants):
+    return metrics.same_months_tiles(db.get_engine(), year, LAST_FULL_YEAR, state, fuel,
+                                     same_plants)
+
+
+@st.cache_data(ttl=600)
+def load_same_months_left_out(year, state, fuel):
+    return metrics.same_months_left_out(db.get_engine(), year, LAST_FULL_YEAR, state, fuel)
+
+
+@st.cache_data(ttl=600)
+def load_same_months_plants(year, state, fuel):
+    return metrics.same_months_plants(db.get_engine(), year, LAST_FULL_YEAR, state, fuel)
+
+
+@st.cache_data(ttl=600)
 def load_plant_gaps(year, state, fuel):
     return metrics.contract_spot_gap(db.get_engine(), year, year, state, fuel)
 
@@ -227,6 +243,98 @@ def year_state_fuel(key: str) -> tuple[int, str | None, str | None, str]:
     return year, state, fuel, ", ".join(words)
 
 
+def same_plants_switch(key: str, year: int) -> bool:
+    """The "Same months, same plants" switch, under the Fuel filter.
+
+    Offered only when 2025 is chosen (the one partial year); on by default,
+    so the comparison with 2024 is fair unless the viewer turns it off.
+    """
+    if year != 2025:
+        return False
+    return st.sidebar.checkbox("Same months, same plants", value=True, key=f"{key}_same_plants")
+
+
+def percent_change_text(change) -> str:
+    if pd.isna(change):
+        return "no change shown"
+    return f"{'+' if change >= 0 else '-'}{abs(change):.1%}"
+
+
+def same_months_block(year: int, state, fuel, same_plants: bool) -> None:
+    """January–November 2025 against January–November 2024 (M20), as tiles.
+
+    With the switch on, only plants that reported in both periods count;
+    off, every plant counts and the page says the plants differ.
+    """
+    base = LAST_FULL_YEAR
+    tiles = load_same_months_tiles(year, state, fuel, same_plants).iloc[0]
+    if pd.isna(tiles["spend"]) or pd.isna(tiles["base_spend"]):
+        return
+    if same_plants:
+        note = (f"Only plants that reported in both periods are counted: "
+                f"{int(tiles['plants']):,} plants.")
+        plants = f"{int(tiles['plants']):,} plants"
+    else:
+        note = "plants differ between years: every plant that reported in either period is counted."
+        plants = f"{int(tiles['base_plants']):,} → {int(tiles['plants']):,} plants"
+    charts.headline(
+        f"January–November {year} against January–November {base}: fuel spend "
+        f"{percent_change_text(tiles['spend_change'])}",
+        note,
+    )
+
+    def money_b(v):
+        return charts.safe(f"${v / 1e9:,.2f}B")
+
+    def price(v):
+        return "—" if pd.isna(v) else charts.safe(charts.exact(v, "money", ""))
+
+    def versus(change, was):
+        if pd.isna(change):
+            return "no change shown"
+        return f"{percent_change_text(change)} vs {was} in {base}"
+
+    charts.kpi_row([
+        {"label": "Plants compared", "value": plants, "kind": "text",
+         "delta": None if same_plants else "plants differ between years"},
+        {"label": f"Fuel spend, Jan–Nov {year}", "value": money_b(tiles["spend"]),
+         "kind": "text", "delta": versus(tiles["spend_change"], money_b(tiles["base_spend"]))},
+        {"label": f"Energy bought, Jan–Nov {year} (MMBtu)",
+         "value": charts.exact(tiles["mmbtu"], "count", "B"), "kind": "text",
+         "delta": versus(tiles["mmbtu_change"], charts.exact(tiles["base_mmbtu"], "count", "B"))},
+        {"label": f"Cost per MMBtu, Jan–Nov {year}", "value": price(tiles["cost_per_mmbtu"]),
+         "kind": "text",
+         "delta": versus(tiles["cost_change"], price(tiles["base_cost_per_mmbtu"]))},
+    ])
+
+
+LEFT_OUT_ROWS = 25  # plants listed in the left-out table
+
+
+def same_months_plant_list(year: int, state, fuel) -> None:
+    """The plants left out of the like-for-like comparison, and the new ones."""
+    base = LAST_FULL_YEAR
+    out = load_same_months_left_out(year, state, fuel).iloc[0]
+    with st.expander(f"Plants in the comparison: {int(out['left_out_plants']):,} left out"):
+        st.markdown(charts.safe(
+            f"{int(out['left_out_plants']):,} plants reported in January–November {base} but "
+            f"not yet in {year}. They were {charts.fmt(out['left_out_energy_share'], 'percent')} "
+            f"of that {base} energy and ${out['left_out_spend'] / 1e9:,.2f}B of {base} spend."
+        ))
+        st.markdown(f"{int(out['new_plants']):,} plants are new in {year} (no deliveries in "
+                    f"January–November {base}).")
+        plants = load_same_months_plants(year, state, fuel)
+        left = plants[plants["status"] == "not_yet_reported"].head(LEFT_OUT_ROWS)
+        if len(left):
+            table({
+                "Plant": [plant_label(n, s) if isinstance(n, str) else str(i)
+                          for i, n, s in zip(left["plant_id"], left["plant_name"], left["state"])],
+                f"{base} spend (Jan–Nov)": [charts.exact(v, "money", "M") if pd.notna(v) else "no cost reported"
+                                            for v in left["base_spend"]],
+            })
+            st.caption(f"The {LEFT_OUT_ROWS} largest by spend.")
+
+
 def with_pair_labels(df: pd.DataFrame) -> pd.DataFrame:
     """Add a "pair" column naming each state-and-fuel row the way charts show it: "TX gas"."""
     df["pair"] = df["state"] + " " + df["fuel"].map(FUEL_SHORT).fillna(df["fuel"])
@@ -281,6 +389,7 @@ def no_cost_reported(tiles: pd.Series, words: str) -> None:
 
 def screen_money() -> None:
     year, state, fuel, words = year_state_fuel("s1")
+    same_plants = same_plants_switch("s1", year)
     tiles = load_spend_tiles(year, state, fuel).iloc[0]
     if pd.isna(tiles["mmbtu"]):
         charts.nothing_to_show()
@@ -330,9 +439,10 @@ def screen_money() -> None:
          "kind": "percent", "delta": change("unpriced_share"), "versus": versus},
     ])
     if year == 2025:
-        st.caption("2025 is partial (Jan–Nov), so the tiles show no change against 2024; "
-                   "the like-for-like comparison comes with the \"Same months, same plants\" "
-                   "switch.")
+        st.caption("2025 is partial (Jan–Nov), so the tiles above show no change against 2024; "
+                   "the like-for-like comparison is just below.")
+        same_months_block(year, state, fuel, same_plants)
+        same_months_plant_list(year, state, fuel)
     st.caption(charts.safe(
         f"Exact figures, {words}: spend {charts.exact(tiles['spend'], 'money', 'B')}; "
         f"energy bought {charts.exact(tiles['mmbtu'], 'count', 'B')} MMBtu; cost "
@@ -856,6 +966,9 @@ def concentration_tile(rose: list, compared: list, since: bool) -> str:
 
 def screen_suppliers() -> None:
     year, state, fuel, words = year_state_fuel("s3")
+    same_plants = same_plants_switch("s3", year)
+    if year == 2025:
+        same_months_block(year, state, fuel, same_plants)
     unattributed = load_unattributed(year, state, fuel).iloc[0]
     share = load_supplier_share(year, state, fuel)
     if share.empty:
@@ -1407,6 +1520,9 @@ def contract_tiles(year, state, fuel, one, ten, swings) -> None:
 
 def screen_contract() -> None:
     year, state, fuel, words = year_state_fuel("s4")
+    same_plants = same_plants_switch("s4", year)
+    if year == 2025:
+        same_months_block(year, state, fuel, same_plants)
     history = load_contract_vs_spot(FIRST_YEAR, LAST_FULL_YEAR, state)
     now = load_contract_vs_spot(year, year, state)
     if fuel:
@@ -1997,6 +2113,9 @@ def compare_section(total: pd.Series, zeros: int, spend: str, words: str) -> Non
 
 def screen_tie_out() -> None:
     year, state, fuel, words = year_state_fuel("s6")
+    same_plants = same_plants_switch("s6", year)
+    if year == 2025:
+        same_months_block(year, state, fuel, same_plants)
     totals = load_total_to_check(year, state, fuel)
     total = totals[totals["year"].isna()].iloc[0]
     lines = load_bridge_lines(year, state, fuel).set_index("line")

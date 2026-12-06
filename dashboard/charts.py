@@ -104,11 +104,13 @@ def kpi_row(tiles: list[dict]) -> None:
     between shares written with % would read as percent growth.
 
     A tile with kind "text" shows its value as written ("1,046 of 1,192"),
-    and its delta, if any, as written too.
+    and its delta, if any, as written too. Give it "arrow": "off" when the
+    delta is a comparison rather than a change.
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         if tile["kind"] == "text":
-            column.metric(tile["label"], tile["value"], tile.get("delta"), delta_color="off")
+            column.metric(tile["label"], tile["value"], tile.get("delta"), delta_color="off",
+                          delta_arrow=tile.get("arrow", "auto"))
             continue
         delta, arrow = None, "auto"
         if tile.get("was") is not None:

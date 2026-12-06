@@ -320,3 +320,101 @@ def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():
     assert "price" in box.lower() and "spot" in box.lower(), (
         "the recommendation does not weigh spot's price risk (R4.4)"
     )
+
+
+# ---------------------------------------------------------------- review fixes (PR #68)
+
+
+PARTIAL = "2025 (Partial: Jan–Nov, preliminary)"
+
+
+def test_review1_2025_wording_is_not_garbled():
+    text = page_text(open_screen(year=PARTIAL))
+    assert "2015–2024, preliminary" not in text, "the 2025 label is cut into the ten years"
+    assert "preliminary))" not in text and "((" not in text, "double brackets"
+
+
+def test_review2_contract_codes_are_labelled_as_assumed():
+    text = page_text(open_screen())
+    assert re.search(r"tolling = T[^\n]*assumed", text), "code meanings not said to be assumed"
+
+
+def test_review3_missing_data_line_gives_energy_amounts():
+    text = page_text(open_screen())
+    line = next(l for l in text.splitlines() if l.startswith("Missing data:"))
+    assert shows_count(line, 924, "M", 0) and shows_percent(line, 4.4), "unpriced energy"
+    assert shows_count(line, 0.8, "M", 1), "energy of the unlabelled deliveries"
+
+
+@pytest.mark.parametrize("state", ["AK", "FL"])
+def test_review4_thin_swings_do_not_drive_headline_or_advice(state):
+    at = open_screen(state=state)
+    text = page_text(at)
+    assert "1902.9 times" not in text and not re.search(r"spot petroleum coke swings", text)
+    assert re.search(r"\(2 yearly changes\)", " ".join(table_rows(at))), "thin swing not flagged"
+    thin = "petroleum coke" if state == "FL" else "petroleum"
+    assert not re.search(rf"price risk[^\n]*\b{thin}\b", _change_box(at))
+
+
+def test_review4_headline_caption_and_advice_pick_the_same_fuel():
+    at = open_screen(state="FL")
+    text = page_text(at)
+    assert re.search(r"spot coal swings [\d.]+ times", text)
+    assert re.search(r"most clearly for coal", text)
+    assert "coal's spot price swung" in _change_box(at)
+
+
+def test_review5_blank_swings_are_not_called_calmer():
+    text = page_text(open_screen(state="CA", fuel="Coal"))
+    assert "did not swing more" not in text
+    assert re.search(r"(?i)too few yearly changes", text)
+
+
+def test_review5_nothing_compared_shows_no_zero_saving():
+    text = page_text(open_screen(state="CO", fuel="Natural gas"))
+    assert "$0.0M" not in text.split("Over 2015")[0], "a $0.0M saving where nothing was compared"
+    assert "no plant paid more" not in text.lower()
+    assert re.search(r"(?i)no plant met the 10% rule", text)
+
+
+def test_review5_near_equal_swings_are_called_about_the_same():
+    text = page_text(open_screen(state="NJ", fuel="Natural gas"))
+    assert "about the same" in text
+    assert "1.0 times" not in text
+
+
+def test_review5_uncomparable_fuel_is_named_and_state_is_in_headline():
+    text = page_text(open_screen(state="CO"))
+    assert "all 2 fuels" not in text and "every fuel" not in text
+    assert re.search(r"(?i)natural gas can't be compared", text)
+    line = next(l for l in text.splitlines() if l.startswith("Contract cost more than spot for coal"))
+    assert "CO" in line
+
+
+def test_review6_no_arrows_on_comparisons_that_are_not_changes():
+    at = open_screen()
+    arrows = {m.label: m.proto.direction for m in at.metric}
+    none = type(at.metric[0].proto).MetricDirection.Value("NONE")
+    for label, direction in arrows.items():
+        if label == "Estimated saving, 2024":  # a real change against 2023
+            assert direction != none
+        else:
+            assert direction == none, f"{label} shows an arrow"
+
+
+def test_review7_change_box_names_each_plants_fuel():
+    box = _change_box(open_screen())
+    assert re.search(r"renegotiate the coal contracts at[^;]*Spurlock[^;]*Williams", box)
+    assert re.search(r"natural gas contract at[^;]*Towantic", box)
+    assert "2024" in box
+
+
+def test_review8_yearly_average_reconciles_to_independent_sql(engine):
+    want = _raw_gaps(engine, 2015, 2024)["saving"].sum() / 10 / 1e6
+    tile = next(m for m in open_screen().metric if m.label == "Estimated saving, 2015–2024")
+    assert shows_money(tile.delta.replace("\$", "$"), want, "M", 1)
+
+
+def test_review8_tolling_share_matches_the_shared_data_function(engine):
+    t = metrics.tolling_unpriced_share(engine, 2015, 2024).iloc[0]
+    assert shows_percent(page_text(open_screen()), float(t["share"]) * 100)

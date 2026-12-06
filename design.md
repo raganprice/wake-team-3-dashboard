@@ -141,7 +141,10 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
                             |   Q11 · table, top 10 by dollars · the 10% rule stated
                             | $153.6M estimated saving; spot coal swings 3.6 times as much
                             |   Q12 · ranked bars of saving by plant · table of price swings
-                            | Missing data: no contract label (2 deliveries); tolling with no cost
+                            |   a fuel drives swing wording only with 5+ of 9 yearly changes on
+                            |   both sides; spot within 5% of contract reads "about the same"
+                            | Missing data: energy with no cost; no contract label (2 deliveries,
+                            |   MMBtu); tolling with no cost
                             | WHAT WE'D CHANGE & WHY: renegotiate at the 5 plants listed ($99.5M
                             |   of $153.6M); keep coal on contract, where spot swings 22.9% a year against 6.4%.
 ```

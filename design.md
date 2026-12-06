@@ -166,7 +166,7 @@ Customer    [All    v]      | [33 of 46 states move together]
                             | When fuel cost fell, customer price also fell 44.8% of the time
                             |   Q15 · table by state
                             | Missing data: DC and VT have no fuel data; customer prices leave
-                            |   out about 18% of revenue; no 2025
+                            |   out about 19% of revenue; no 2025
                             | WHAT WE'D CHANGE & WHY: don't point to fuel when explaining price
                             |   rises: customer prices are up 21.4% since 2015 against 4.2% for
                             |   fuel cost, and when fuel cost fell, customer prices fell only
@@ -185,7 +185,7 @@ Fuel        [All    v]      | [Total $53.889B] [~$56.658B all-in, est.] [Unprice
                             | Compare $53.889B with Finance's figure for the same scope
                             |   Q16 · tiles · note: "Finance's number is not available to
                             |         this dashboard"
-                            | Unpriced deliveries are the biggest bridge line (~$2,769M)
+                            | Unpriced deliveries would add about $2,769M (estimate)
                             |   Q17 · table of bridge lines with amounts
                             | Petroleum is 37.0% unpriced; everything else under 5%
                             |   Q18 · table: gap, amount, screens affected

@@ -58,6 +58,52 @@ every section headline states its number; a missing-data line sits above the
 "What we'd change & why" box; 2025, where selectable, is labelled "Partial:
 Jan–Nov, preliminary". Numbers shown are 2024 with no filter.
 
+#### Cover — Load Dispatch: your three moves (Make it yours, 2026-12-06)
+
+```
+SIDEBAR (breaker panel)     | MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM · DATABASE meridian_power
+ ● Cover: your three moves  | LOAD DISPATCH
+ ○ 01 Where the money goes  | Every fuel dollar, routed where it should go.   (amber)
+ ○ 02 … ○ 06 (switches,     | ~~~ power line: towers, current pulses (cover only; still under
+   ON/OFF readouts)         |     reduced motion) ~~~
+                            | Three moves for next year's fuel plan  (2024, last full year)
+                            | [MOVE 1 Contracts      ] [MOVE 2 Suppliers      ] [MOVE 3 Where to look]
+                            | [$153.6M, 31 plants;   ] [$2.0B on Peabody;     ] [FL gas $3.640 vs    ]
+                            | [reopen, don't drop    ] [152 of 200 coal plants] [$2.769, $1.2B above ]
+                            | [See the proof: 04     ] [See the proof: 03     ] [See the proof: 01   ]
+                            | Say it in the meeting: the 60-second script
+                            | [Download the one-page brief (HTML)]
+                            | The brief: Billy Bob's email, word for word
+                            | [Next ⏚ 01]
+```
+
+#### Every screen's frame (Make it yours, 2026-12-06)
+
+The drawings below show each screen's questions in order; since Make it
+yours, each question sits in its own tab, labelled with its key number, so
+nothing the change box cites is hidden behind a closed tab.
+
+```
+CIRCUIT 0n · SCREEN NAME  (lamp)  ⚡ BACKS MOVE n  (Screens 1, 3, 4)
+Takeaway sentence
+[gauge tile] [gauge tile] [gauge tile] [gauge tile]
+(Same months, same plants block, when 2025 is chosen)
+[ Question A · key number ][ Question B · key number ][ Question C · key number ]
+  headline, chart and table of the open tab
+Missing data: …
+⚡ WHAT WE'D CHANGE & WHY: …   (amber action panel; last content on the screen)
+[← The three moves]                                    [Next ⏚ 0n+1]
+```
+
+| Screen | Tabs |
+|---|---|
+| 1 | Spend by fuel · lead fuel's share · Top 10 pairs · share of spend · Above the going rate · $ |
+| 2 | Gas vs coal · gas share in end year · Fuel prices · gas % change · Price or mix · net change per MMBtu |
+| 3 | Top suppliers · top-5 share · Concentration · fuels rising · If the largest supplier fails · MMBtu |
+| 4 | Contract vs spot · fuels where contract is dearer · Plants paying more on contract · count · Saving at spot · $ |
+| 5 | Price vs fuel cost · both % changes · Move together · states · Fall together · rate |
+| 6 | Compare with Finance · total · Bridge · unpriced estimate · What can't be known · unattributed share |
+
 #### Screen 1 — Where the money goes
 
 ```
@@ -198,7 +244,14 @@ Fuel        [All    v]      | [Total $53.889B] [~$56.658B all-in, est.] [Unprice
 
 ## Make it yours
 
-<What your team made its own, and why, in a few sentences, in your own words. Written at the end of /dashkit:make-it-yours.>
+We turned the dashboard into Billy Bob's own power control panel, so it feels
+built for Meridian Power and nobody else. The breaker-switch menu, plug-in
+"Next" buttons, circuit labels and the moving power line on the cover all
+carry that theme. It also opens on his three moves for next year. Every
+screen breaks its questions into tabs that show the key number up front.
+Billy Bob can download a one-page brief and use a 60-second script to make
+the case in his meeting. We named it **Load Dispatch: every fuel dollar,
+routed where it should go.** (Kylie Judy, Design Lead, 2026-12-06.)
 
 ---
 
@@ -214,13 +267,18 @@ change, with this file updated in the same commit.
   of three or four headline numbers (`charts.kpi_row`), each shown against a
   comparison: last year, a target, or the average.
 - Then one section per framed question, in the order the stakeholder's
-  decision needs them.
+  decision needs them, each in its own tab (`question_tabs` in
+  `streamlit_app.py`) whose label carries the section's key number. The
+  takeaway, tiles, missing-data line and change box stay outside the tabs.
+- Each screen opens with its circuit label and ends with the navigation row
+  ("← The three moves" and the plug **Next** button), below the change box.
 - Filters sit in the sidebar and apply to the whole screen. Their defaults
   show the most recent complete period.
 - The cover page, where the app opens, is the exception to the rules above:
   it shows the database's name and the stakeholder brief, word for word, and
-  needs no takeaway, headline numbers, or filters. How it looks is the
-  team's, from Make it yours.
+  needs no takeaway, headline numbers, or filters. Ours carries the name
+  **Load Dispatch** and its tagline, the three moves with links to their
+  proof, the meeting script, and the one-page brief download.
 
 ### Choosing a chart
 
@@ -259,12 +317,16 @@ the chart with the team before building it, and add a row here.
 
 ### Color
 
-- One accent color for what the headline is about; neutral gray for
-  everything else; red only for a loss or a miss.
+- Control room palette: navy background `#0B1220`, panels `#131D31`, text
+  `#E3E9F2`. One accent, amber `#F5A623`, for what the headline is about;
+  slate gray `#5C6B82` for everything else; red `#E5534B` only for a loss or
+  a miss. Fonts: IBM Plex Sans, and IBM Plex Mono for numbers and labels.
 - A category keeps the same color on every chart.
 - Color never carries a meaning alone: the headline or a label says it too.
-- Nothing decorative: no 3-D, no background images, gridlines only where
-  reading a value needs them.
+- Nothing decorative on a chart: no 3-D, no background images, gridlines
+  only where reading a value needs them. Decoration (power line, breaker
+  switches, plug buttons, lamps) lives only on the cover and the page
+  chrome, never on a chart.
 
 ### When there is nothing to show
 

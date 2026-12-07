@@ -22,10 +22,12 @@ import streamlit as st
 # The accent marks what the headline is about; everything else is neutral.
 # Red is kept for a loss or a miss. The accent matches primaryColor in
 # .streamlit/config.toml.
-ACCENT = "#1F5FA8"
-NEUTRAL = "#B4BAC1"
-NEGATIVE = "#B23B3B"
-TEXT = "#1F2933"
+# Control room palette (Make it yours, 2026-12-06): amber on navy.
+ACCENT = "#F5A623"
+NEUTRAL = "#5C6B82"
+NEGATIVE = "#E5534B"
+TEXT = "#E3E9F2"
+GRID = "#22304A"
 
 # d3 formats for chart labels, Python formats for headline numbers. Money
 # under $10 keeps its cents: a $5.65 average order must not read as $6.
@@ -36,6 +38,137 @@ _PY = {
     "score": "{:.2f}", "price": "${:,.3f}",
     "index": "{:.1f}",  # an index (start year = 100): 121.4
 }
+
+
+# The control room look beyond the theme: monospace numbers, the circuit
+# label and the breaker-panel menu on every screen, the cover's cards and
+# power line, and the action panel. Decoration never touches a chart.
+CONTROL_ROOM_CSS = """
+<style>
+[data-testid="stMetricValue"], .cr-eyebrow, .cr-move {
+  font-family: 'IBM Plex Mono', monospace !important;
+}
+.cr-eyebrow { color: #F5A623; letter-spacing: .14em; font-size: .8rem; }
+/* Make it yours: the dashboard's name and tagline, cover only. */
+.cr-wordmark { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 2.6rem;
+  letter-spacing: .06em; text-transform: uppercase; margin: 0; line-height: 1.1; }
+.cr-tagline { color: #F5A623; font-size: 1.05rem; margin: .2rem 0 .6rem; }
+.cr-move { color: #F5A623; letter-spacing: .12em; font-size: .78rem; font-weight: 600; }
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) {
+  border-top: 3px solid #F5A623 !important;
+}
+.cr-banner svg { width: 100%; height: 110px; display: block; }
+.cr-banner .wire { fill: none; stroke: #3A4A66; stroke-width: 1.5; }
+.cr-banner .tw { fill: none; stroke: #4A5B78; stroke-width: 2; }
+.cr-banner .pulse { fill: none; stroke: #F5A623; stroke-width: 3; filter: url(#glow);
+  stroke-dasharray: 70 2100; stroke-dashoffset: 2170; animation: cr-run 3.2s linear infinite; }
+.cr-banner .p1 { animation-delay: 1.1s; } .cr-banner .p2 { animation-delay: 2.2s; }
+.cr-banner .bolt { fill: #FFD27A; filter: url(#glow); opacity: 0;
+  animation: cr-flash 7s steps(1) infinite; }
+@keyframes cr-run { to { stroke-dashoffset: 0; } }
+@keyframes cr-flash { 0%, 91% { opacity: 0; } 92% { opacity: 1; } 93% { opacity: .2; }
+  94% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-banner .pulse, .cr-banner .bolt { animation: none; }
+}
+.cr-lamp { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%;
+  background: #F5A623; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); margin-right: .5rem; }
+/* The sidebar menu as a breaker panel: a screwed-down housing, one breaker
+   per screen, the screen on view switched ON with its lever up and lit. */
+[data-testid="stSidebar"] [data-testid="stRadio"] > label { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] {
+  position: relative; gap: .4rem; padding: 2.1rem .7rem 1rem;
+  border: 1px solid #33425C; border-radius: 6px;
+  background:
+    radial-gradient(circle at 10px 10px, #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at 10px calc(100% - 10px), #5C6B82 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #5C6B82 2.5px, transparent 3.5px),
+    linear-gradient(180deg, #1B2538, #121A2B);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.45); }
+[data-testid="stSidebar"] [role="radiogroup"]::before {
+  content: "MAIN PANEL · MERIDIAN POWER"; position: absolute; top: .7rem; left: 0; right: 0;
+  text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: .68rem;
+  letter-spacing: .16em; color: #8A99B2; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] {
+  width: 100%; margin: 0; padding: .45rem .6rem; background: #0E1626;
+  border: 1px solid #22304A; border-radius: 3px; box-shadow: inset 0 1px 2px rgba(0,0,0,.5);
+  font-family: 'IBM Plex Mono', monospace; font-size: .8rem; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div { display: flex; align-items: center; gap: .6rem; width: 100%; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div::after {
+  content: "OFF"; margin-left: auto; padding-left: .4rem; font-size: .66rem;
+  letter-spacing: .12em; color: #5C6B82; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) { border-color: #F5A623; background: #1A2238; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div::after { content: "ON"; color: #F5A623; text-shadow: 0 0 6px rgba(245,166,35,.6); }
+/* The breaker switch: a slot with a lever, down when off, up and lit when on. */
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {
+  display: flex !important; flex-direction: column; justify-content: flex-end;
+  width: .8rem !important; min-width: .8rem !important; height: 1.35rem !important;
+  margin: 0 !important; padding: 2px !important; border-radius: 2px !important;
+  background: #070C16 !important; border: 1px solid #3A4A66 !important; box-shadow: none !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child > div {
+  display: block !important; width: 100% !important; height: 45% !important;
+  border-radius: 1px !important; background: #5C6B82 !important; transform: none !important;
+  opacity: 1 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child { justify-content: flex-start; border-color: #F5A623 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:is([data-selected="true"], :has(input:checked)) > div > div:first-child > div {
+  background: #F5A623 !important; box-shadow: 0 0 6px 2px rgba(245,166,35,.55); }
+.cr-tag { margin-left: .9rem; padding: .12rem .5rem; border: 1px solid #F5A623;
+  border-radius: 3px; background: #1E1A10; letter-spacing: .1em; }
+/* Headline tiles as panel gauges: recessed, monospace, a lit amber top edge. */
+[data-testid="stMain"] [data-testid="stMetric"] {
+  background: #0E1626; border: 1px solid #22304A; border-top: 2px solid #F5A623;
+  border-radius: 4px; padding: .7rem .9rem; box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
+[data-testid="stMain"] [data-testid="stMetricLabel"] {
+  font-family: 'IBM Plex Mono', monospace; text-transform: uppercase;
+  letter-spacing: .08em; font-size: .72rem; color: #8A99B2; }
+/* On the cover the card is the panel already: its number stands bare. */
+[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]:has(.cr-move) [data-testid="stMetric"] {
+  background: none; border: none; box-shadow: none; padding: 0; }
+/* "Next circuit": a plug on the right slides into a socket on the button's
+   edge on hover, and the button glows. */
+.st-key-nav_next button {
+  position: relative; justify-content: flex-start; padding-right: 4.6rem;
+  overflow: hidden; transition: box-shadow .35s ease; }
+.st-key-nav_next button::after {
+  content: ""; position: absolute; right: 1.55rem; top: 50%; width: 2.2rem; height: 1.1rem;
+  transform: translate(0, -50%); transition: transform .35s ease; z-index: 1;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path d='M0 10H12' stroke='%230B1220' stroke-width='2.5'/><rect x='12' y='3' width='14' height='14' rx='2.5' fill='%230B1220'/><rect x='26' y='6' width='9' height='2.6' rx='1' fill='%230B1220'/><rect x='26' y='11.4' width='9' height='2.6' rx='1' fill='%230B1220'/></svg>") no-repeat center / contain; }
+.st-key-nav_next button::before {
+  content: ""; position: absolute; right: 0; top: 50%; width: .8rem; height: 1.5rem;
+  transform: translateY(-50%); z-index: 2; transition: filter .35s ease;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 26'><rect width='14' height='26' rx='2.5' fill='%230B1220'/><rect x='2' y='8' width='8' height='2.6' rx='1' fill='%233A4A66'/><rect x='2' y='15.4' width='8' height='2.6' rx='1' fill='%233A4A66'/></svg>") no-repeat center / contain; }
+.st-key-nav_next button:hover { box-shadow: 0 0 16px 2px rgba(245,166,35,.5); }
+.st-key-nav_next button:hover::after { transform: translate(.62rem, -50%); }
+.st-key-nav_next button:hover::before {
+  filter: drop-shadow(0 0 4px rgba(245,166,35,.9));
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 26'><rect width='14' height='26' rx='2.5' fill='%230B1220'/><rect x='2' y='8' width='8' height='2.6' rx='1' fill='%23FFE3A3'/><rect x='2' y='15.4' width='8' height='2.6' rx='1' fill='%23FFE3A3'/></svg>"); }
+@media (prefers-reduced-motion: reduce) {
+  .st-key-nav_next button::after { transition: none; }
+  .st-key-nav_next button:hover::after { transform: translate(0, -50%); }
+}
+/* Tabs as readout selectors: monospace labels, the open one lit amber. */
+[data-testid="stTabs"] [role="tab"] p {
+  font-family: 'IBM Plex Mono', monospace; font-size: .82rem; letter-spacing: .03em; }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: #F5A623; }
+/* "What we'd change & why": an action panel with an amber edge. */
+[class*="st-key-cr_action"] [data-testid="stAlertContainer"] {
+  background: #1E1A10 !important; border-left: 4px solid #F5A623; color: #F3E6C8; }
+</style>
+"""
+
+
+def control_room() -> None:
+    """Load the control room styles; call once per page, before any screen."""
+    st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
+
+
+def circuit_label(number: int, name: str, move: str | None = None) -> None:
+    """The small label that opens each screen: a lit lamp, the circuit's name
+    and, on a screen that proves one of the cover's moves, which one."""
+    tag = f"<span class='cr-tag'>⚡ BACKS {move.upper()}</span>" if move else ""
+    st.markdown(f"<p class='cr-eyebrow'><span class='cr-lamp'></span>"
+                f"CIRCUIT {number:02d} · {name.upper()}{tag}</p>", unsafe_allow_html=True)
 
 
 def _kind(kind: str, largest: float) -> str:
@@ -231,7 +364,7 @@ def trend_line(
                 font={"color": color, "size": 14},
             )
     fig.update_xaxes(title=None, showgrid=False)
-    fig.update_yaxes(title=None, tickformat=d3, gridcolor="#ECEEF1")
+    fig.update_yaxes(title=None, tickformat=d3, gridcolor=GRID)
     if pd.api.types.is_integer_dtype(data[date]):  # years: whole numbers only
         fig.update_xaxes(dtick=1, tickformat="d")
     fig = _house(fig, height=320)
@@ -252,7 +385,9 @@ def missing_data(text: str) -> None:
 
 def change_box(text: str) -> None:
     """The box that ends every screen: what we'd change, citing a figure shown above."""
-    st.info(safe(f"**What we'd change & why:** {text}"))
+    # Keyed so the control room styles can light it as an action panel.
+    with st.container(key=f"cr_action_{abs(hash(text))}"):
+        st.info(safe(f"**What we'd change & why:** {text}"), icon=":material/bolt:")
 
 
 def nothing_to_show(what: str = "these filters") -> None:
@@ -264,9 +399,9 @@ def _house(fig: go.Figure, height: int) -> go.Figure:
     fig.update_layout(
         height=height,
         margin={"l": 0, "r": 60, "t": 10, "b": 0},
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        font={"color": TEXT, "size": 14},
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font={"color": TEXT, "size": 14, "family": "IBM Plex Sans, sans-serif"},
         showlegend=False,
     )
     return fig

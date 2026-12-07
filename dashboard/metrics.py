@@ -1552,3 +1552,58 @@ def unpriced_by_year(engine: sqlalchemy.Engine, start_year: int = 2015,
         """,
         {"a": start_year, "b": end_year, "state": state},
     )
+
+
+# ------------------------------------------------- cover: the three moves
+# Each card on the cover reuses a figure the screens already show, and picks
+# the one item the card is about. One row each.
+
+
+def move_contracts(engine: sqlalchemy.Engine, year: int) -> pd.DataFrame:
+    """Move 1: contract volumes that cost more than the same plant's spot price.
+
+    Columns: plants (plants where contract cost more), saving ($, M5 for the
+    year), fuel (the fuel carrying the largest share of that saving),
+    fuel_saving ($), contract_swing and spot_swing (M6 for that fuel,
+    2015 to `year`, 0-1).
+    """
+    total = estimated_saving(engine, year, year).iloc[0]
+    gaps = contract_spot_gap(engine, year, year)
+    by_fuel = gaps.groupby("fuel")["saving"].sum().sort_values(ascending=False)
+    fuel = by_fuel.index[0]
+    swing = price_swing(engine, 2015, year).set_index(["fuel", "kind"])["swing"]
+    return pd.DataFrame([{
+        "plants": int(total["plants"]), "saving": float(total["saving"]),
+        "fuel": fuel, "fuel_saving": float(by_fuel.iloc[0]),
+        "contract_swing": float(swing[(fuel, "contract")]),
+        "spot_swing": float(swing[(fuel, "spot")]),
+    }])
+
+
+def move_suppliers(engine: sqlalchemy.Engine, year: int) -> pd.DataFrame:
+    """Move 2: the one supplier with the most spend riding on it.
+
+    Of each fuel's largest named supplier (M9), the one with the most spend.
+    Columns: fuel, supplier, spend ($), mmbtu, over_half and pairs (plants
+    of that fuel getting more than half their named energy from one
+    supplier, of all plants with named energy for it).
+    """
+    risk = supply_at_risk(engine, year).sort_values("spend", ascending=False).iloc[0]
+    plants = single_supplier_by_fuel(engine, year).set_index("fuel").loc[risk["fuel"]]
+    return pd.DataFrame([{
+        "fuel": risk["fuel"], "supplier": risk["supplier"],
+        "spend": float(risk["spend"]), "mmbtu": float(risk["mmbtu"]),
+        "over_half": int(plants["over_half"]), "pairs": int(plants["pairs"]),
+    }])
+
+
+def move_going_rate(engine: sqlalchemy.Engine, year: int) -> pd.DataFrame:
+    """Move 3: the state and fuel paying the most above the going rate (M12).
+
+    Columns: state, fuel, price and going_rate ($/MMBtu), above_amount ($).
+    """
+    top = above_going_rate(engine, year).iloc[0]
+    return pd.DataFrame([{
+        "state": top["state"], "fuel": top["fuel"], "price": float(top["price"]),
+        "going_rate": float(top["going_rate"]), "above_amount": float(top["above_amount"]),
+    }])

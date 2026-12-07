@@ -1,10 +1,15 @@
-# The dashboard's theme. primaryColor matches ACCENT in dashboard/charts.py;
-# change the two together, and the rule in design.md with them. The look
-# is the team's to change in Make it yours.
+# The dashboard's theme: the control room look (Make it yours, 2026-12-06).
+# primaryColor matches ACCENT in dashboard/charts.py; change the two
+# together, and the rule in design.md with them.
 [theme]
-base = "light"
-primaryColor = "#1F5FA8"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F6F8"
-textColor = "#1F2933"
-font = "sans serif"
+base = "dark"
+primaryColor = "#F5A623"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#131D31"
+textColor = "#E3E9F2"
+borderColor = "#22304A"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#081020"

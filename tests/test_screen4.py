@@ -311,6 +311,47 @@ def _change_box(at) -> str:
     return box
 
 
+def open_text(at) -> str:
+    """What a viewer reads without opening a tab: everything outside the tabs, every
+    tab's label, and the first tab's contents (the one open when the screen loads).
+    The change box itself is left out."""
+    def walk(node):
+        children = getattr(node, "children", None)
+        if children is None:
+            yield _element_text(node)
+            return
+        first_tab = True
+        for key in sorted(children):
+            child = children[key]
+            if type(child).__name__ == "Tab":
+                yield str(child.label)
+                if not first_tab:
+                    continue  # a closed tab: only its label shows
+                first_tab = False
+            yield from walk(child)
+    return "\n".join(t for t in walk(at.main) if CHANGE_BOX not in t).replace("\\$", "$")
+
+
+def test_ac42_change_box_figures_shown_outside_closed_tab():
+    """design.md, Every screen's frame: nothing the change box cites is hidden behind a
+    closed tab (Issue #86). Each plant the box names carries its own saving in the box,
+    the five add up to the box's total, and every other figure the box cites is on the
+    screen outside a closed tab."""
+    at = open_screen()
+    box = _change_box(at)
+    own = set()
+    for name, *_, saving in TOP_FIVE:
+        assert re.search(rf"{name}[^$;]*\${saving:.1f}M", box), (
+            f"the box names {name} without its ${saving:.1f}M saving next to it"
+        )
+        own.add(f"${saving:.1f}M")
+    own.add(f"${sum(s for *_, s in TOP_FIVE):.1f}M")  # $99.5M, the five added up
+    seen = open_text(at)
+    cited = re.findall(r"\$\d[\d,]*(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?%|\b\d[\d,]* of \d[\d,]*\b", box)
+    hidden = [c for c in cited if c not in own and c not in seen]
+    assert not hidden, f"the box cites figures shown only in a closed tab: {hidden}"
+
+
 def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():
     at = open_screen()
     box = _change_box(at)

@@ -1549,7 +1549,10 @@ def contract_change(costlier, one, swings, words, ten_words) -> str:
         fuels = sorted(top["fuel"].unique(), key=lambda f: f != "coal")  # coal first
         groups = []
         for f in fuels:
-            names = list(dict.fromkeys(top.loc[top["fuel"] == f, "plant_name"]))
+            # Each plant carries its own saving, so the box does not lean on the
+            # Plants tab, which is closed when the screen loads (Issue #86).
+            each = top[top["fuel"] == f].groupby("plant_name", sort=False)["saving"].sum()
+            names = [f"{name} ({millions(saving)})" for name, saving in each.items()]
             plural = "s" if len(names) > 1 else ""
             groups.append(f"the {FUEL_NAME[f].lower()} contract{plural} at {listed(names)}")
         action = (f"renegotiate {' and '.join(groups)}; together they are "
@@ -2302,7 +2305,8 @@ def screen_tie_out() -> None:
     with next(tabs):
         gaps_section(gaps, lines, words)
 
-    charts.missing_data("covered in full above.")
+    charts.missing_data('the "What can\'t be known" tab above lists each gap, its amount '
+                        "and the screens it affects.")
     if cost_unknown(total):
         advice = (f"ask for the costs behind these {deliveries(int(total['deliveries']))}; until "
                   f"then, set Finance's figure against about {estimate} (estimate).")

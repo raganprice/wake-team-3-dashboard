@@ -372,7 +372,10 @@ def trend_line(
     fig.update_xaxes(title=None, showgrid=False)
     fig.update_yaxes(title=None, tickformat=d3, gridcolor=GRID)
     if pd.api.types.is_integer_dtype(data[date]):  # years: whole numbers only
-        fig.update_xaxes(dtick=1, tickformat="d")
+        # A fixed range: left alone, the axis stretches to fit the line labels
+        # and shows an empty next year.
+        fig.update_xaxes(dtick=1, tickformat="d",
+                         range=[data[date].min() - 0.2, data[date].max() + 0.2])
     fig = _house(fig, height=320)
     if series is not None:
         fig.update_layout(margin={"r": 180})  # room for the line labels

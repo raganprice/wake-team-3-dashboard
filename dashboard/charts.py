@@ -173,9 +173,11 @@ def tile_wrap_css() -> str:
     nothing hidden. control_room() loads them on every page, the cover too.
     """
     return """<style>
-[data-testid="stMetricValue"] > div,
-[data-testid="stMetricLabel"] > div,
-[data-testid="stMetricLabel"] p {
+/* Reach every layer inside the value, label and comparison line: Streamlit
+   puts its one-line cut on an inner wrapper, not the part itself. */
+[data-testid="stMetricValue"] div, [data-testid="stMetricValue"] p,
+[data-testid="stMetricLabel"] div, [data-testid="stMetricLabel"] p,
+[data-testid="stMetricDelta"] div, [data-testid="stMetricDelta"] p {
   white-space: normal !important; overflow: visible !important;
   text-overflow: clip !important; overflow-wrap: break-word; }
 </style>"""

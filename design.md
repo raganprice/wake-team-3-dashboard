@@ -201,8 +201,9 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
 SIDEBAR                     | Nationally, customer prices rose 20.4% since 2015 while fuel cost
 Start year  [2015 v]        | rose 1.1%; the two have moved apart (association only).
 End year    [2024 v]        |
-State       [All    v]      | [Customer price +20.4% (national)] [Fuel cost +1.1% (national)]
-Customer    [All    v]      | [Fell together 44.8%] [33 of 46 states move together]
+State       [All    v]      | [Customer price per MWh (national average) $124.58 +20.4%]
+Customer    [All    v]      | [Fuel cost per MMBtu (national average) $2.699 +1.1%]
+                            | [Fell together, all states 44.8%] [33 of 46 scored states move together]
   class                     |
                             | In the middle state of the 47, the customer price index reached
                             |   121.4 against 104.2 for fuel cost
@@ -216,11 +217,12 @@ Customer    [All    v]      | [Fell together 44.8%] [33 of 46 states move togeth
                             |   out about 19% of revenue; no 2025
                             | WHAT WE'D CHANGE & WHY: don't point to fuel when explaining price
                             |   rises: nationally, customer prices are up 20.4% since 2015
-                            |   against 1.1% for fuel cost (middle state: 21.4% against 4.2%),
-                            |   and when fuel cost fell, customer prices fell only 44.8% of
-                            |   the time.
-                            | Every figure says whose it is: "national" or "middle state"
-                            |   (or the chosen state's name).
+                            |   while fuel cost is up 1.1% (the middle state of the 47:
+                            |   customer prices up 21.4%, fuel cost up 4.2%), and across all
+                            |   states, when fuel cost fell, customer prices fell only 44.8%
+                            |   of the time.
+                            | Every figure says whose it is: "national", "middle state" or
+                            |   "all states" (or the chosen state's name).
 ```
 
 #### Screen 6 — Do the numbers tie out

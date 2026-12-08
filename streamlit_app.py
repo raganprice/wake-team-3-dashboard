@@ -1139,6 +1139,16 @@ def screen_suppliers() -> None:
             "Energy (MMBtu)": [energy(v) for v in top["mmbtu"]],
             "Share of named energy": [charts.exact(v, "percent", "") for v in top["share"]],
         })
+        # Review F7: the top-5 share by fuel, in one line, so the ranking
+        # above reads against each fuel's own concentration.
+        if len(by_fuel):
+            def fuel_share(row):
+                n = int(now.at[row.fuel, "n_suppliers"]) if row.fuel in now.index else 6
+                few = f" (only {suppliers(n)})" if n <= 5 else ""
+                return (f"{FUEL_NAME[row.fuel].lower()} "
+                        f"{charts.fmt(row.top5_share, 'percent')}{few}")
+            st.caption(charts.safe("Top-5 share of named energy by fuel: " + ", ".join(
+                fuel_share(r) for r in by_fuel.itertuples()) + "."))
 
     # Q8: how concentrated each fuel is, and whether it is rising.
     if len(now):
@@ -1180,7 +1190,8 @@ def screen_suppliers() -> None:
     charts.change_box(
         "bring in a second supplier at plants that rely on one, starting with "
         f"{worst['name'].lower()}{count}, where "
-        f"{worst['supplier']} alone delivered {energy(worst['mmbtu'])} MMBtu."
+        f"{worst['supplier']} alone delivered {energy(worst['mmbtu'])} MMBtu of "
+        f"{worst['name'].lower()}."
     )
 
 

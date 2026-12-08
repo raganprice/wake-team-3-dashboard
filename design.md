@@ -119,6 +119,8 @@ Fuel        [All    v]      | [Spend $53.889B] [Energy 20.891B MMBtu] [$2.699/MM
                             | $5,599.8M paid above the going rate, led by FL gas ($1,223.2M)
                             |   Q3 · ranked bars, top 10 · table of prices · "where to look
                             |        first, not a guaranteed saving"
+                            | Exact figures: $53.889B; 20.891B MMBtu; $2.699 per MMBtu
+                            |   (a small amount in M or plain: 498,235, never 0.000B)
                             | Missing data: 0.924B MMBtu (4.4%) has no cost reported
                             | WHAT WE'D CHANGE & WHY: start price reviews with FL, NC and CA gas,
                             |   $2.7B of the $5.6B above the going rate.
@@ -157,7 +159,8 @@ Fuel        [All    v]      | [Top-5 share 16.05%] [Unattributed 9.3%] [1,046 of
                             |
                             | The top 5 named suppliers hold 16.05%, led by Peabody (5.22%)
                             |   Q7 · percentage bars, top 10 · "Unattributed spot gas 9.3%"
-                            |        on its own line
+                            |        on its own line · line: top-5 share by fuel (coal 37.5%,
+                            |        gas 17.8%, petroleum 54.1%, coke 100.0%, only 4 suppliers)
                             | Petroleum coke is down to 4 suppliers (score 6,688)
                             |   Q8 · line for coal, gas, petroleum, 2015–2024 · table of all
                             |        four · note: named suppliers fell (coal 362 → 178)
@@ -166,7 +169,9 @@ Fuel        [All    v]      | [Top-5 share 16.05%] [Unattributed 9.3%] [1,046 of
                             |        relying on one · "exposure only"
                             | Missing data: Unattributed 9.3% of energy; similar names not merged
                             | WHAT WE'D CHANGE & WHY: bring in a second supplier at plants that
-                            |   rely on one, starting with coal (152 of 200 plants).
+                            |   rely on one, starting with coal (152 of 200 plants), where
+                            |   Peabody alone delivered 988.0M MMBtu of coal (its 990.2M in
+                            |   the ranking is all fuels).
 ```
 
 #### Screen 4 — Contract vs. spot
@@ -318,6 +323,9 @@ the chart with the team before building it, and add a row here.
   (changed at the mockup sign-off, 2026-11-30, Kylie Judy for the
   stakeholder: whole-dollar billions crowded the tile row). Headlines may
   give more precision where the spec's checked figure needs it ($53.889B).
+- An exact figure never rounds away to zero: under 0.1B it is given in M
+  (4.2M), under 1M as a plain number (498,235), never "0.000B" (review F13,
+  #84).
 - Tile comparisons are neutral gray, never green or red by default.
 - Bars start at zero.
 

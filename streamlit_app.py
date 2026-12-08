@@ -1792,13 +1792,16 @@ def screen_fuel_vs_price() -> None:
     # two changes since the start year reads as "moved apart".
     gap = abs((price_end / price_start) - (fuel_end / fuel_start))
     apart = "have moved apart" if gap > 0.05 else "have moved roughly in step"
-    where = f" in {state}" if state else ""
+    # With no state chosen, the takeaway, caption and tiles are national figures and the
+    # chart is the middle state's: each says whose it is (AC-32, review F5).
+    lead = f"Customer prices in {state}" if state else "Nationally, customer prices"
     charts.takeaway(
-        f"Customer prices{where} {rose_or_fell(price_end - price_start)} {price_pct.lstrip('+-')} "
+        f"{lead} {rose_or_fell(price_end - price_start)} {price_pct.lstrip('+-')} "
         f"since {start} while fuel cost {rose_or_fell(fuel_end - fuel_start)} "
         f"{fuel_pct.lstrip('+-')}; the two {apart} (association only).")
     st.caption(charts.safe(
-        f"Average customer price went from {per_mwh(price_start)} to {per_mwh(price_end)} "
+        f"{'Average' if state else 'National average'} customer price went from "
+        f"{per_mwh(price_start)} to {per_mwh(price_end)} "
         f"per MWh ({price_pct}); blended fuel cost from {per_mmbtu(fuel_start)} to "
         f"{per_mmbtu(fuel_end)} per MMBtu ({fuel_pct}). {filters}. These show that the two "
         "move together or apart, not that one causes the other: association only."))
@@ -1812,8 +1815,10 @@ def screen_fuel_vs_price() -> None:
         {"label": f"Fuel cost per MMBtu{average}", "value": per_mmbtu(fuel_end),
          "kind": "text", "delta": f"{fuel_pct} vs {per_mmbtu(fuel_start)} in {start}"},
     ]
+    # The fall-together rate is one state's, or all states' years pooled: say which.
+    pooled = state or "all states"
     if rate is not None:
-        tiles.append({"label": f"Fell together ({both} of {fell} fuel-cost falls)",
+        tiles.append({"label": f"Fell together, {pooled} ({both} of {fell} fuel-cost falls)",
                       "value": percent(rate), "kind": "text"})
     if state:
         mine = scored[scored["state"] == state]["correlation"]
@@ -1821,13 +1826,13 @@ def screen_fuel_vs_price() -> None:
             tiles.append({"label": "Move-together score (-1 to 1)",
                           "value": score(mine.iloc[0]), "kind": "text"})
     elif len(scored):
-        tiles.append({"label": "States that move together (positive score)", "kind": "text",
+        tiles.append({"label": "Scored states that move together (positive score)", "kind": "text",
                       "value": f"{together} of {len(scored)}"})
     charts.kpi_row(tiles)
 
-    labels = [f"Price vs fuel cost · price {price_pct}, fuel {fuel_pct}",
+    labels = [f"Price vs fuel cost · {state or 'national'} price {price_pct}, fuel {fuel_pct}",
               "Move together" + (f" · {together} of {len(scored)} states" if len(scored) else "")]
-    labels.append("Fall together" + (f" · {percent(rate)}" if rate is not None else ""))
+    labels.append("Fall together" + (f" · {pooled} {percent(rate)}" if rate is not None else ""))
     tabs = question_tabs(labels)
     with next(tabs):
         index_chart(lines, fuel_idx, price_idx, state, whose, start, filters)
@@ -1839,7 +1844,8 @@ def screen_fuel_vs_price() -> None:
 
     charts.missing_data(fuel_price_left_out(customer_states, set(scores["state"]),
                                             by_state, start, end, state))
-    charts.change_box(fuel_price_change(price_idx, fuel_idx, rate, whose, start))
+    charts.change_box(fuel_price_change(price_end / price_start, fuel_end / fuel_start,
+                                        price_idx, fuel_idx, rate, whose, start, state))
 
 
 def fuel_price_left_out(customer_states, fuel_states, by_state, start, end, state,
@@ -1896,20 +1902,32 @@ def no_comparison_change(state, rate, scored, customer_states) -> str:
             f"compared here; {seen} (association only).")
 
 
-def fuel_price_change(price_idx, fuel_idx, rate, whose, start) -> str:
+def fuel_price_change(price_ratio, fuel_ratio, price_idx, fuel_idx, rate, whose, start,
+                      state) -> str:
     """Screen 5's "What we'd change & why", built from the figures shown above it.
 
-    The advice follows the figures: when customer prices outran fuel cost, fuel
+    It leads with the takeaway's figures (end over start, national or the chosen
+    state's); with no state chosen it adds the middle state's, labelled as such.
+    The advice follows the lead figures: when customer prices outran fuel cost, fuel
     is not the explanation; when fuel cost rose as much or more, it may be part
     of it (association only).
     """
-    changes = (f"in {whose}, customer prices are {up_or_down(price_idx)} since {start} "
-               f"against {up_or_down(fuel_idx)} for fuel cost")
+    # The lead figures as indexes (start year = 100), so up_or_down words them too.
+    price_lead, fuel_lead = float(price_ratio) * 100, float(fuel_ratio) * 100
+    where = f"in {state}" if state else "nationally"
+    changes = (f"{where}, customer prices are {up_or_down(price_lead)} since {start} "
+               f"while fuel cost is {up_or_down(fuel_lead)}")
+    if not state:
+        changes += (f" ({whose}: customer prices {up_or_down(price_idx)}, fuel cost "
+                    f"{up_or_down(fuel_idx)})")
     falls = ""
     if rate is not None:
         only = "only " if rate < 0.5 else ""
-        falls = f", and when fuel cost fell, customer prices fell {only}{percent(rate)} of the time"
-    if price_idx > fuel_idx:
+        when = f"when {state}'s fuel cost fell" if state else "across all states, when fuel cost fell"
+        falls = f", and {when}, customer prices fell {only}{percent(rate)} of the time"
+    # The advice follows the lead (national or chosen-state) figures only; the middle
+    # state's are shown alongside for context, even in the rare case they point the other way.
+    if price_lead > fuel_lead:
         return f"don't point to fuel when explaining price rises: {changes}{falls}."
     return (f"fuel cost may explain part of the price change here, but check other costs "
             f"before saying so (association only): {changes}{falls}.")

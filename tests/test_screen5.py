@@ -342,3 +342,63 @@ def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():
     rest = text_of(at, skip_change_box=True)
     cited = re.findall(r"\$\d[\d,]*(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?%|\b\d[\d,]* of \d[\d,]*\b", box)
     assert any(c in rest for c in cited), f"the box cites none of the screen's figures: {cited}"
+
+
+# ---------------------------------------------------------------- Issue #81: whose figure is it
+#
+# Review F5: the takeaway and tiles quote national figures (+20.4%, +1.1%), the
+# chart and change box middle-state ones (121.4 and 104.2, so +21.4% and +4.2%),
+# and nothing said which was which. AC-32 gives both sets; each must say whose it is.
+
+NATIONAL = {  # AC-32: the national picture, 2015-2024, all states, all classes
+    "customer price +20.4%": r"(?<![\d.])20\.4%",
+    "fuel cost +1.1%": r"(?<![\d.])1\.1%",
+    "$103.47": r"\$103\.47(?!\d)", "$124.58": r"\$124\.58(?!\d)",
+    "$2.669": r"\$2\.669(?!\d)", "$2.699": r"\$2\.699(?!\d)",
+}
+MIDDLE_STATE = {  # AC-32: the middle state's 2024 index, 2015 = 100
+    "customer price index 121.4": r"(?<![\d.$])121\.4(?!\d)",
+    "fuel cost index 104.2": r"(?<![\d.$])104\.2(?!\d)",
+    "customer price +21.4%": r"(?<![\d.])21\.4%",
+    "fuel cost +4.2%": r"(?<![\d.])4\.2%",
+}
+
+
+def worded_pieces(at) -> list[str]:
+    """Each piece of text a viewer reads as one unit: takeaway, caption, tile, headline,
+    paragraph, tab title, section title, change box.
+
+    Charts and tables are left out: the headline above each names whose figures it draws.
+    """
+    pieces = [str(t.label) for t in at.tabs] + [str(e.label) for e in at.expander]
+    for el in _leaves(at.main):
+        if type(el).__name__ == "Dataframe" or getattr(getattr(el, "proto", None), "spec", None):
+            continue
+        pieces.append(_element_text(el))
+    return [p.replace("\\$", "$") for p in pieces if p.strip()]
+
+
+def test_ac32_figures_labelled_national_or_middle_state():
+    """Every national figure on Screen 5 says "national"; every middle-state one says so."""
+    pieces = worded_pieces(open_screen())
+    unlabelled = []
+    for figures, label, word in ((NATIONAL, r"national", "national"),
+                                 (MIDDLE_STATE, r"middle[ -]state", "middle state")):
+        for name, pattern in figures.items():
+            for piece in pieces:
+                if re.search(pattern, piece) and not re.search(label, piece, re.IGNORECASE):
+                    unlabelled.append(f"{name} without '{word}': {piece[:120]!r}")
+    assert not unlabelled, "figures shown without saying whose they are:\n" + "\n".join(unlabelled)
+
+
+def test_ac42_change_box_quotes_national_figures():
+    """The change box quotes the national +20.4% and +1.1% the takeaway leads with."""
+    at = open_screen()
+    boxes = [p for p in worded_pieces(at) if CHANGE_BOX in p]
+    assert boxes, "Screen 5 has no change box"
+    box = boxes[-1]
+    assert shows_percent(box, 20.4), f"the change box does not quote customer price +20.4%: {box!r}"
+    assert shows_percent(box, 1.1), f"the change box does not quote fuel cost +1.1%: {box!r}"
+    assert re.search(r"national", box, re.IGNORECASE), (
+        f"the change box does not say its figures are national: {box!r}"
+    )

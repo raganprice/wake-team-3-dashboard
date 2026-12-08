@@ -1910,11 +1910,11 @@ def fuel_price_change(price_ratio, fuel_ratio, price_idx, fuel_idx, rate, whose,
     is not the explanation; when fuel cost rose as much or more, it may be part
     of it (association only).
     """
-    def moved(ratio):
-        return up_or_down(float(ratio) * 100)
-
-    changes = (f"{'in ' + state if state else 'nationally'}, customer prices are "
-               f"{moved(price_ratio)} since {start} against {moved(fuel_ratio)} for fuel cost")
+    # The lead figures as indexes (start year = 100), so up_or_down words them too.
+    price_lead, fuel_lead = float(price_ratio) * 100, float(fuel_ratio) * 100
+    where = f"in {state}" if state else "nationally"
+    changes = (f"{where}, customer prices are {up_or_down(price_lead)} since {start} "
+               f"against {up_or_down(fuel_lead)} for fuel cost")
     if not state:
         changes += (f" ({whose}: {up_or_down(price_idx)} against "
                     f"{up_or_down(fuel_idx)})")
@@ -1922,7 +1922,7 @@ def fuel_price_change(price_ratio, fuel_ratio, price_idx, fuel_idx, rate, whose,
     if rate is not None:
         only = "only " if rate < 0.5 else ""
         falls = f", and when fuel cost fell, customer prices fell {only}{percent(rate)} of the time"
-    if price_ratio > fuel_ratio:
+    if price_lead > fuel_lead:
         return f"don't point to fuel when explaining price rises: {changes}{falls}."
     return (f"fuel cost may explain part of the price change here, but check other costs "
             f"before saying so (association only): {changes}{falls}.")

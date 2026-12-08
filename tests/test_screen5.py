@@ -29,6 +29,7 @@ from test_screen1 import (
     APP, CHANGE_BOX, _decode, _element_text, _leaves, chart_labels, charts, page_text,
     shows_count, shows_money, shows_percent,
 )
+from test_screen2 import assert_trend_axis_stops_at
 
 SCREEN = "5 Fuel cost vs. customer prices"  # the Screen menu option, as mockup.py names it
 CLASSES = {"All": None, "Residential": "residential",
@@ -332,6 +333,11 @@ def test_ac36_association_only_missing_states_no_2025_and_class_recomputes(
         assert shows_money(text, price, "", 2), (
             f"{customer_class}: national customer price ${price:.2f} for {year} not shown"
         )
+
+
+@pytest.mark.parametrize("start, end", [("2015", "2024"), ("2017", "2020")])
+def test_ac16_trend_axis_ends_2024(start, end):
+    assert_trend_axis_stops_at(open_screen(start, end), int(end))
 
 
 def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():

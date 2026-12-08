@@ -114,6 +114,25 @@ def assert_shares_add_to_100(series, years):
         )
 
 
+def assert_trend_axis_stops_at(at, end):
+    """Every line chart's year axis is pinned to stop at `end` (Issue #85).
+
+    Left to size itself, the chart stretches to fit the line labels and shows
+    an empty next year, so the axis needs a fixed range.
+    """
+    found = 0
+    for fig in charts(at):
+        if not any("lines" in str(t.get("mode", "")) for t in fig.get("data", [])):
+            continue
+        found += 1
+        span = fig.get("layout", {}).get("xaxis", {}).get("range")
+        assert span, f"the year axis has no fixed end, so it can run past {end}"
+        assert end <= float(span[1]) <= end + 0.5, (
+            f"the year axis ends at {span[1]}, not at {end}"
+        )
+    assert found, "no trend chart on the screen"
+
+
 # ---------------------------------------------------------------- reconciliation
 
 
@@ -286,6 +305,11 @@ def test_ac16_a_chosen_year_range_limits_the_trend_lines():
     series = share_lines(at)
     assert sorted(line_for(series, "gas")) == [2017, 2018, 2019, 2020]
     assert_shares_add_to_100(series, range(2017, 2021))
+
+
+@pytest.mark.parametrize("start, end", [("2015", "2024"), ("2017", "2020")])
+def test_ac16_trend_axis_ends_2024(start, end):
+    assert_trend_axis_stops_at(open_screen(start, end), int(end))
 
 
 def test_g4_missing_data_line_covers_the_selection():

@@ -200,7 +200,9 @@ def _share_charts(at):
 
 @pytest.mark.parametrize(
     "year, state, fuel",
-    [("2024", "All", "All"), ("2019", "TX", "All"), ("2024", "All", "Coal")],
+    # One fuel selected draws no share bars (AC-45, #83): the Coal-only case
+    # was removed, approved by Ragan Price (student), 2026-12-08.
+    [("2024", "All", "All"), ("2019", "TX", "All")],
 )
 def test_ac3_fuel_shares_add_to_100_and_amounts_to_spend_tile(engine, year, state, fuel):
     at = open_screen(year, state, fuel)

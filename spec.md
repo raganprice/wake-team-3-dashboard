@@ -186,7 +186,7 @@ Expected values were checked against the live database on 2026-11-30, for the ye
 - **AC-7** (question 3): Given 2024, when the total is shown, then it is $5,599.8M across 55 combinations, labelled "where to look first, not a guaranteed saving."
 - **AC-8** (questions 1–3): Given 2024, when the screen is shown, then it states that 0.924B MMBtu (4.4%) of energy bought has no cost reported.
 - **AC-9** (questions 1–3): Given 2024 with state = TX and fuel = coal, when the screen is shown, then every figure covers only that selection and spend is $1,456.8M.
-- **AC-45** (question 1): Given one fuel selected on Screen 1, when the screen is shown, then the tiles and headline lead with that fuel's spend, energy bought and cost per MMBtu, and the spend-by-fuel share chart is replaced by a one-line note that one fuel is selected, so no chart or sentence on the screen reports a 100% share.
+- **AC-45** (question 1): Given one fuel selected on Screen 1, when the screen is shown, then the tiles and headline lead with that fuel's spend, energy bought and cost per MMBtu, and the spend-by-fuel share chart is replaced by a one-line note that one fuel is selected, so no chart or sentence on the screen reports a 100% fuel or spend share.
 
 ### Screen 2 — Gas vs. coal, and prices
 - **AC-10** (question 4): Given 2015–2024 with all states, when each fuel's share of energy is shown by year, then natural gas rises from 41.1% (2015) to 67.9% (2024) and coal falls from 57.9% to 31.8%.

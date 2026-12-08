@@ -198,13 +198,14 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
 #### Screen 5 — Fuel cost vs. customer prices
 
 ```
-SIDEBAR                     | Customer prices rose 20.4% since 2015 while fuel cost rose 1.1%;
-Start year  [2015 v]        | the two have moved apart (association only).
+SIDEBAR                     | Nationally, customer prices rose 20.4% since 2015 while fuel cost
+Start year  [2015 v]        | rose 1.1%; the two have moved apart (association only).
 End year    [2024 v]        |
-State       [All    v]      | [Customer price +20.4%] [Fuel cost +1.1%] [Fell together 44.8%]
-Customer    [All    v]      | [33 of 46 states move together]
+State       [All    v]      | [Customer price +20.4% (national)] [Fuel cost +1.1% (national)]
+Customer    [All    v]      | [Fell together 44.8%] [33 of 46 states move together]
   class                     |
-                            | Customer price index reached 121.4 against 104.2 for fuel cost
+                            | In the middle state of the 47, the customer price index reached
+                            |   121.4 against 104.2 for fuel cost
                             |   Q13 · line: fuel cost and customer price, 2015 = 100
                             | KY, HI and TN move together most; WY, NE and OH least
                             |   Q14 · ranked bars, 5 strongest and 5 weakest · all 46 in an
@@ -214,9 +215,12 @@ Customer    [All    v]      | [33 of 46 states move together]
                             | Missing data: DC and VT have no fuel data; customer prices leave
                             |   out about 19% of revenue; no 2025
                             | WHAT WE'D CHANGE & WHY: don't point to fuel when explaining price
-                            |   rises: customer prices are up 21.4% since 2015 against 4.2% for
-                            |   fuel cost, and when fuel cost fell, customer prices fell only
-                            |   44.8% of the time.
+                            |   rises: nationally, customer prices are up 20.4% since 2015
+                            |   against 1.1% for fuel cost (middle state: 21.4% against 4.2%),
+                            |   and when fuel cost fell, customer prices fell only 44.8% of
+                            |   the time.
+                            | Every figure says whose it is: "national" or "middle state"
+                            |   (or the chosen state's name).
 ```
 
 #### Screen 6 — Do the numbers tie out

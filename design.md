@@ -81,7 +81,10 @@ SIDEBAR (breaker panel)     | MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM ·
 
 The drawings below show each screen's questions in order; since Make it
 yours, each question sits in its own tab, labelled with its key number, so
-nothing the change box cites is hidden behind a closed tab.
+nothing the change box cites is hidden behind a closed tab. Only the first tab
+is open when a screen loads: a figure or name the change box cites must be in
+the box itself, a tile, a tab label or the first tab, and the missing-data line
+names a tab rather than pointing "above" (#86).
 
 ```
 CIRCUIT 0n · SCREEN NAME  (lamp)  ⚡ BACKS MOVE n  (Screens 1, 3, 4)
@@ -206,8 +209,12 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
                             |   both sides; spot within 5% of contract reads "about the same"
                             | Missing data: energy with no cost; no contract label (2 deliveries,
                             |   MMBtu); tolling with no cost
-                            | WHAT WE'D CHANGE & WHY: renegotiate at the 5 plants listed ($99.5M
-                            |   of $153.6M); keep coal on contract, where spot swings 22.9% a year against 6.4%.
+                            | WHAT WE'D CHANGE & WHY: renegotiate the coal contracts at H L
+                            |   Spurlock ($35.4M), Cumberland ($22.9M), E C Gaston ($19.8M) and
+                            |   Williams ($11.2M) and the gas contract at CPV Towantic ($10.2M):
+                            |   $99.5M of $153.6M; keep coal on contract, where spot swings
+                            |   22.9% a year against 6.4%. Each plant carries its own saving,
+                            |   so the box does not lean on the closed Plants tab (#86).
 ```
 
 #### Screen 5 — Fuel cost vs. customer prices
@@ -256,7 +263,8 @@ Fuel        [All    v]      | [Total $53.889B] [~$56.658B all-in, est.] [Unprice
                             |   Q17 · table of bridge lines with amounts
                             | Petroleum is 37.0% unpriced; everything else under 5%
                             |   Q18 · table: gap, amount, screens affected
-                            | Missing data: covered in full above
+                            | Missing data: the "What can't be known" tab above lists each gap,
+                            |   its amount and the screens it affects (#86)
                             | WHAT WE'D CHANGE & WHY: check $53.889B against Finance before the
                             |   review; if it differs, start with the unpriced deliveries (about $2,769M).
 ```

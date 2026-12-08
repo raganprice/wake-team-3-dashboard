@@ -352,3 +352,15 @@ def test_ac45_one_fuel_note_replaces_share_chart(state, fuel):
     everything = re.sub(r"<style.*?</style>", "", everything, flags=re.DOTALL)  # styling, not words
     full = [line for line in everything.splitlines() if re.search(r"(?<![\d.])100(\.0)?%", line)]
     assert not full, f"the screen still reports a 100% share: {full}"
+
+
+def test_ac45_headline_keeps_spend_apart_from_energy(engine):
+    """Review of #89: spend and price cover priced deliveries only, so the headline
+    must not say the spend bought all the energy; an expensive fuel keeps its cents."""
+    from dashboard import metrics
+
+    row = metrics.spend_tiles(engine, 2024, None, "petroleum").iloc[0]
+    head = open_screen("2024", "All", "Petroleum").main.title[0].value.replace("\\$", "$")
+    assert shows_money(head, float(row["cost_per_mmbtu"]), "", 2), f"no cents in the price: {head}"
+    assert "where cost was reported" in head, head
+    assert "spend bought" not in head, head

@@ -124,6 +124,16 @@ Fuel        [All    v]      | [Spend $53.889B] [Energy 20.891B MMBtu] [$2.699/MM
                             |   $2.7B of the $5.6B above the going rate.
 ```
 
+With one fuel chosen (AC-45), every fuel share would be 100%, so the screen
+leads with that fuel's own figures instead:
+
+- Headline: "Coal: $15.7B of fuel spend and 6.6B MMBtu bought, at $2.47 per
+  MMBtu where cost was reported; $1.8B was paid above the going rate."
+- First tab, "Spend by fuel · Coal only, $15.7B": a one-line note that one
+  fuel is selected, in place of the share bars and share table.
+- Where the pairs listed are all of the fuel's spend (TX coal), the pairs tab
+  shows amounts, with no 100% share or running total.
+
 #### Screen 2 — Gas vs. coal, and prices
 
 ```

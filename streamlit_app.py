@@ -474,9 +474,10 @@ def screen_money() -> None:
     # With one fuel chosen every fuel share is the whole, so lead with its own figures (AC-45).
     if fuel:
         charts.takeaway(
-            f"{lead['name']}: {charts.fmt(tiles['spend'], 'money')} of fuel spend bought "
-            f"{charts.fmt(tiles['mmbtu'], 'count')} MMBtu at "
-            f"{charts.fmt(tiles['cost_per_mmbtu'], 'money')} per MMBtu; {above_words}."
+            f"{lead['name']}: {charts.fmt(tiles['spend'], 'money')} of fuel spend and "
+            f"{charts.fmt(tiles['mmbtu'], 'count')} MMBtu bought, at "
+            f"{charts.fmt(tiles['cost_per_mmbtu'], 'cents')} per MMBtu where cost was reported; "
+            f"{above_words}."
         )
     else:
         charts.takeaway(
@@ -530,7 +531,7 @@ def screen_money() -> None:
         pairs_headline = f"{pairs(top_n)} {'carries' if top_n == 1 else 'carry'} this spend"
     else:
         pairs_headline = f"{pairs(top_n)} {make(top_n)} up {charts.fmt(top_share, 'percent')} of spend"
-    labels = [f"Spend by fuel · {lead['name']} only" if fuel else
+    labels = [f"Spend by fuel · {lead['name']} only, {charts.fmt(tiles['spend'], 'money')}" if fuel else
               f"Spend by fuel · {lead['name']} {charts.fmt(lead['spend_share'], 'percent')}"]
     if top_n:
         labels.append(f"{pairs(top_n)} · {charts.fmt(tiles['spend'], 'money')}" if lists_all_spend else

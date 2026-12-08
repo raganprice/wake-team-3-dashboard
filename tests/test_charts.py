@@ -31,6 +31,22 @@ def test_large_numbers_are_shortened():
     assert charts.fmt(999_999, "money") == "$999,999"
 
 
+def test_ac9_exact_line_small_amounts_not_zero():
+    """Review F13 (#84): Screen 1's exact-figures line (2020, TX, Petroleum)
+    read "0.000B MMBtu" for 498,235. A small amount steps down to M, or to a
+    plain number, and never rounds away to zero."""
+    assert charts.exact(498_235, "count", "B") == "498,235"
+    assert charts.exact(4.2e6, "count", "B") == "4.2M"
+    assert charts.exact(250_000, "money", "B") == "$250,000"
+    assert charts.exact(498_235, "count", "M") == "498,235"
+    # Amounts the spec checks in B or M keep their precision.
+    assert charts.exact(20.891e9, "count", "B") == "20.891B"
+    assert charts.exact(0.924e9, "count", "B") == "0.924B"
+    assert charts.exact(53.889e9, "money", "B") == "$53.889B"
+    assert charts.exact(5479.3e6, "money", "M") == "$5,479.3M"
+    assert charts.exact(2.699, "money", "") == "$2.699"
+
+
 def test_ranked_bar_labels_use_the_short_form():
     spend = pd.DataFrame({"pair": ["TX gas", "FL gas"], "spend": [5479.3e6, 5111.6e6]})
     fig = charts.ranked_bar(spend, "pair", "spend")

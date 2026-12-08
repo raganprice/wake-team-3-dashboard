@@ -424,6 +424,30 @@ def question_tabs(labels: list[str]):
     return iter(st.tabs([charts.safe(label) for label in labels]))
 
 
+def fuel_share_section(by_fuel: pd.DataFrame, words: str) -> None:
+    """Question 1 with all fuels chosen: each fuel's share of spend and of energy."""
+    lead = by_fuel.iloc[0]
+    charts.headline(
+        f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of spend and "
+        f"{charts.fmt(lead['energy_share'], 'percent')} of energy bought",
+        f"Share of spend (priced deliveries) and of energy bought (MMBtu), by fuel, {words}.",
+    )
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Share of spend**")
+        charts.show(charts.ranked_bar(by_fuel, "name", "spend_share", kind="percent"))
+    with right:
+        st.markdown("**Share of energy**")
+        charts.show(charts.ranked_bar(by_fuel, "name", "energy_share", kind="percent"))
+    table({
+        "Fuel": by_fuel["name"],
+        "Spend": [charts.exact(v, "money", "B") for v in by_fuel["spend"]],
+        "Share of spend": [charts.fmt(v, "percent") for v in by_fuel["spend_share"]],
+        "Energy bought (MMBtu)": [charts.exact(v, "count", "B") for v in by_fuel["mmbtu"]],
+        "Share of energy": [charts.fmt(v, "percent") for v in by_fuel["energy_share"]],
+    })
+
+
 def screen_money() -> None:
     year, state, fuel, words = year_state_fuel("s1")
     same_plants = same_plants_switch("s1", year)
@@ -447,11 +471,20 @@ def screen_money() -> None:
 
     above_words = (f"{charts.fmt(total_above, 'money')} was paid above the going rate"
                    if len(above) else "nothing was paid above the going rate")
-    charts.takeaway(
-        f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of fuel spend; "
-        f"{pairs(top_n)} {'carries' if top_n == 1 else 'carry'} "
-        f"{charts.fmt(top_share, 'percent')} of it, and {above_words}."
-    )
+    # With one fuel chosen every fuel share is the whole, so lead with its own figures (AC-45).
+    if fuel:
+        charts.takeaway(
+            f"{lead['name']}: {charts.fmt(tiles['spend'], 'money')} of fuel spend and "
+            f"{charts.fmt(tiles['mmbtu'], 'count')} MMBtu bought, at "
+            f"{charts.fmt(tiles['cost_per_mmbtu'], 'cents')} per MMBtu where cost was reported; "
+            f"{above_words}."
+        )
+    else:
+        charts.takeaway(
+            f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of fuel spend; "
+            f"{pairs(top_n)} {'carries' if top_n == 1 else 'carry'} "
+            f"{charts.fmt(top_share, 'percent')} of it, and {above_words}."
+        )
 
     # Tiles, each against last year. 2025 is partial (Jan–Nov), so a raw
     # comparison with a full 2024 would mislead: its tiles show no change.
@@ -492,34 +525,28 @@ def screen_money() -> None:
 
     # Make it yours: one tab per question, each labelled with its key number so
     # nothing the change box cites is hidden behind a closed tab.
-    labels = [f"Spend by fuel · {lead['name']} {charts.fmt(lead['spend_share'], 'percent')}"]
+    # With one fuel, a short list of pairs is all of its spend: show amounts, not shares.
+    lists_all_spend = bool(fuel) and charts.fmt(top_share, "percent") == charts.fmt(1, "percent")
+    if lists_all_spend:
+        pairs_headline = f"{pairs(top_n)} {'carries' if top_n == 1 else 'carry'} this spend"
+    else:
+        pairs_headline = f"{pairs(top_n)} {make(top_n)} up {charts.fmt(top_share, 'percent')} of spend"
+    labels = [f"Spend by fuel · {lead['name']} only, {charts.fmt(tiles['spend'], 'money')}" if fuel else
+              f"Spend by fuel · {lead['name']} {charts.fmt(lead['spend_share'], 'percent')}"]
     if top_n:
-        labels.append(f"Top {top_n} pairs · {charts.fmt(top_share, 'percent')} of spend")
+        labels.append(f"{pairs(top_n)} · {charts.fmt(tiles['spend'], 'money')}" if lists_all_spend else
+                      f"Top {top_n} pairs · {charts.fmt(top_share, 'percent')} of spend")
     labels.append("Above the going rate · " + (charts.fmt(total_above, "money")
                                                if len(above) else "none"))
     tabs = question_tabs(labels)
 
     # Q1: which fuels carry the spend.
     with next(tabs):
-        charts.headline(
-            f"{lead['name']} is {charts.fmt(lead['spend_share'], 'percent')} of spend and "
-            f"{charts.fmt(lead['energy_share'], 'percent')} of energy bought",
-            f"Share of spend (priced deliveries) and of energy bought (MMBtu), by fuel, {words}.",
-        )
-        left, right = st.columns(2)
-        with left:
-            st.markdown("**Share of spend**")
-            charts.show(charts.ranked_bar(by_fuel, "name", "spend_share", kind="percent"))
-        with right:
-            st.markdown("**Share of energy**")
-            charts.show(charts.ranked_bar(by_fuel, "name", "energy_share", kind="percent"))
-        table({
-            "Fuel": by_fuel["name"],
-            "Spend": [charts.exact(v, "money", "B") for v in by_fuel["spend"]],
-            "Share of spend": [charts.fmt(v, "percent") for v in by_fuel["spend_share"]],
-            "Energy bought (MMBtu)": [charts.exact(v, "count", "B") for v in by_fuel["mmbtu"]],
-            "Share of energy": [charts.fmt(v, "percent") for v in by_fuel["energy_share"]],
-        })
+        if fuel:
+            st.markdown(f"One fuel is selected ({lead['name'].lower()}), so there is no fuel "
+                        "mix to compare. Set Fuel to All to see it.")
+        else:
+            fuel_share_section(by_fuel, words)
 
     # Q2: which state-and-fuel pairs carry the spend.
     if top_n:
@@ -527,19 +554,24 @@ def screen_money() -> None:
                 half = int((ranking["cumulative_share"] < 0.5).sum()) + 1
                 most = int((ranking["cumulative_share"] < 0.8).sum()) + 1
                 charts.headline(
-                    f"{pairs(top_n)} {make(top_n)} up "
-                    f"{charts.fmt(top_share, 'percent')} of spend",
+                    pairs_headline,
                     f"Spend by state and fuel (priced deliveries), top {top_n} of {len(ranking)}, "
-                    f"{words}. {pairs(half)} {make(half)} half of spend; {most} {make(most)} 80%.",
+                    f"{words}." + ("" if lists_all_spend else
+                                   f" {pairs(half)} {make(half)} half of spend; "
+                                   f"{most} {make(most)} 80%."),
                 )
                 top = ranking.head(10)
                 charts.show(charts.ranked_bar(top, "pair", "spend"))
-                table({
+                rows = {
                     "State and fuel": top["pair"],
                     "Spend": [charts.exact(v, "money", "M") for v in top["spend"]],
-                    "Share of spend": [charts.fmt(v, "percent") for v in top["share"]],
-                    "Running total": [charts.fmt(v, "percent") for v in top["cumulative_share"]],
-                })
+                }
+                if not (lists_all_spend and top_n == 1):
+                    rows["Share of spend"] = [charts.fmt(v, "percent") for v in top["share"]]
+                if not lists_all_spend:  # a running total over every pair would end at the whole
+                    rows["Running total"] = [charts.fmt(v, "percent")
+                                             for v in top["cumulative_share"]]
+                table(rows)
 
     # Q3: where we pay more than the going rate.
     method = ("(Price per MMBtu − that fuel's volume-weighted national price) × MMBtu bought, "
@@ -1139,6 +1171,16 @@ def screen_suppliers() -> None:
             "Energy (MMBtu)": [energy(v) for v in top["mmbtu"]],
             "Share of named energy": [charts.exact(v, "percent", "") for v in top["share"]],
         })
+        # Review F7: the top-5 share by fuel, in one line, so the ranking
+        # above reads against each fuel's own concentration.
+        if len(by_fuel):
+            def fuel_share(row):
+                n = int(now.at[row.fuel, "n_suppliers"]) if row.fuel in now.index else 6
+                few = f" (only {suppliers(n)})" if n <= 5 else ""
+                return (f"{FUEL_NAME[row.fuel].lower()} "
+                        f"{charts.fmt(row.top5_share, 'percent')}{few}")
+            st.caption(charts.safe("Top-5 share of named energy by fuel: " + ", ".join(
+                fuel_share(r) for r in by_fuel.itertuples()) + "."))
 
     # Q8: how concentrated each fuel is, and whether it is rising.
     if len(now):
@@ -1180,7 +1222,8 @@ def screen_suppliers() -> None:
     charts.change_box(
         "bring in a second supplier at plants that rely on one, starting with "
         f"{worst['name'].lower()}{count}, where "
-        f"{worst['supplier']} alone delivered {energy(worst['mmbtu'])} MMBtu."
+        f"{worst['supplier']} alone delivered {energy(worst['mmbtu'])} MMBtu of "
+        f"{worst['name'].lower()}."
     )
 
 
@@ -1506,7 +1549,10 @@ def contract_change(costlier, one, swings, words, ten_words) -> str:
         fuels = sorted(top["fuel"].unique(), key=lambda f: f != "coal")  # coal first
         groups = []
         for f in fuels:
-            names = list(dict.fromkeys(top.loc[top["fuel"] == f, "plant_name"]))
+            # Each plant carries its own saving, so the box does not lean on the
+            # Plants tab, which is closed when the screen loads (Issue #86).
+            each = top[top["fuel"] == f].groupby("plant_name", sort=False)["saving"].sum()
+            names = [f"{name} ({millions(saving)})" for name, saving in each.items()]
             plural = "s" if len(names) > 1 else ""
             groups.append(f"the {FUEL_NAME[f].lower()} contract{plural} at {listed(names)}")
         action = (f"renegotiate {' and '.join(groups)}; together they are "
@@ -1792,13 +1838,16 @@ def screen_fuel_vs_price() -> None:
     # two changes since the start year reads as "moved apart".
     gap = abs((price_end / price_start) - (fuel_end / fuel_start))
     apart = "have moved apart" if gap > 0.05 else "have moved roughly in step"
-    where = f" in {state}" if state else ""
+    # With no state chosen, the takeaway, caption and tiles are national figures and the
+    # chart is the middle state's: each says whose it is (AC-32, review F5).
+    lead = f"Customer prices in {state}" if state else "Nationally, customer prices"
     charts.takeaway(
-        f"Customer prices{where} {rose_or_fell(price_end - price_start)} {price_pct.lstrip('+-')} "
+        f"{lead} {rose_or_fell(price_end - price_start)} {price_pct.lstrip('+-')} "
         f"since {start} while fuel cost {rose_or_fell(fuel_end - fuel_start)} "
         f"{fuel_pct.lstrip('+-')}; the two {apart} (association only).")
     st.caption(charts.safe(
-        f"Average customer price went from {per_mwh(price_start)} to {per_mwh(price_end)} "
+        f"{'Average' if state else 'National average'} customer price went from "
+        f"{per_mwh(price_start)} to {per_mwh(price_end)} "
         f"per MWh ({price_pct}); blended fuel cost from {per_mmbtu(fuel_start)} to "
         f"{per_mmbtu(fuel_end)} per MMBtu ({fuel_pct}). {filters}. These show that the two "
         "move together or apart, not that one causes the other: association only."))
@@ -1812,8 +1861,10 @@ def screen_fuel_vs_price() -> None:
         {"label": f"Fuel cost per MMBtu{average}", "value": per_mmbtu(fuel_end),
          "kind": "text", "delta": f"{fuel_pct} vs {per_mmbtu(fuel_start)} in {start}"},
     ]
+    # The fall-together rate is one state's, or all states' years pooled: say which.
+    pooled = state or "all states"
     if rate is not None:
-        tiles.append({"label": f"Fell together ({both} of {fell} fuel-cost falls)",
+        tiles.append({"label": f"Fell together, {pooled} ({both} of {fell} fuel-cost falls)",
                       "value": percent(rate), "kind": "text"})
     if state:
         mine = scored[scored["state"] == state]["correlation"]
@@ -1821,13 +1872,13 @@ def screen_fuel_vs_price() -> None:
             tiles.append({"label": "Move-together score (-1 to 1)",
                           "value": score(mine.iloc[0]), "kind": "text"})
     elif len(scored):
-        tiles.append({"label": "States moving together", "kind": "text",
+        tiles.append({"label": "Scored states moving together", "kind": "text",
                       "value": f"{together} of {len(scored)}"})
     charts.kpi_row(tiles)
 
-    labels = [f"Price vs fuel cost · price {price_pct}, fuel {fuel_pct}",
+    labels = [f"Price vs fuel cost · {state or 'national'} price {price_pct}, fuel {fuel_pct}",
               "Move together" + (f" · {together} of {len(scored)} states" if len(scored) else "")]
-    labels.append("Fall together" + (f" · {percent(rate)}" if rate is not None else ""))
+    labels.append("Fall together" + (f" · {pooled} {percent(rate)}" if rate is not None else ""))
     tabs = question_tabs(labels)
     with next(tabs):
         index_chart(lines, fuel_idx, price_idx, state, whose, start, filters)
@@ -1839,7 +1890,8 @@ def screen_fuel_vs_price() -> None:
 
     charts.missing_data(fuel_price_left_out(customer_states, set(scores["state"]),
                                             by_state, start, end, state))
-    charts.change_box(fuel_price_change(price_idx, fuel_idx, rate, whose, start))
+    charts.change_box(fuel_price_change(price_end / price_start, fuel_end / fuel_start,
+                                        price_idx, fuel_idx, rate, whose, start, state))
 
 
 def fuel_price_left_out(customer_states, fuel_states, by_state, start, end, state,
@@ -1896,20 +1948,32 @@ def no_comparison_change(state, rate, scored, customer_states) -> str:
             f"compared here; {seen} (association only).")
 
 
-def fuel_price_change(price_idx, fuel_idx, rate, whose, start) -> str:
+def fuel_price_change(price_ratio, fuel_ratio, price_idx, fuel_idx, rate, whose, start,
+                      state) -> str:
     """Screen 5's "What we'd change & why", built from the figures shown above it.
 
-    The advice follows the figures: when customer prices outran fuel cost, fuel
+    It leads with the takeaway's figures (end over start, national or the chosen
+    state's); with no state chosen it adds the middle state's, labelled as such.
+    The advice follows the lead figures: when customer prices outran fuel cost, fuel
     is not the explanation; when fuel cost rose as much or more, it may be part
     of it (association only).
     """
-    changes = (f"in {whose}, customer prices are {up_or_down(price_idx)} since {start} "
-               f"against {up_or_down(fuel_idx)} for fuel cost")
+    # The lead figures as indexes (start year = 100), so up_or_down words them too.
+    price_lead, fuel_lead = float(price_ratio) * 100, float(fuel_ratio) * 100
+    where = f"in {state}" if state else "nationally"
+    changes = (f"{where}, customer prices are {up_or_down(price_lead)} since {start} "
+               f"while fuel cost is {up_or_down(fuel_lead)}")
+    if not state:
+        changes += (f" ({whose}: customer prices {up_or_down(price_idx)}, fuel cost "
+                    f"{up_or_down(fuel_idx)})")
     falls = ""
     if rate is not None:
         only = "only " if rate < 0.5 else ""
-        falls = f", and when fuel cost fell, customer prices fell {only}{percent(rate)} of the time"
-    if price_idx > fuel_idx:
+        when = f"when {state}'s fuel cost fell" if state else "across all states, when fuel cost fell"
+        falls = f", and {when}, customer prices fell {only}{percent(rate)} of the time"
+    # The advice follows the lead (national or chosen-state) figures only; the middle
+    # state's are shown alongside for context, even in the rare case they point the other way.
+    if price_lead > fuel_lead:
         return f"don't point to fuel when explaining price rises: {changes}{falls}."
     return (f"fuel cost may explain part of the price change here, but check other costs "
             f"before saying so (association only): {changes}{falls}.")
@@ -2241,7 +2305,8 @@ def screen_tie_out() -> None:
     with next(tabs):
         gaps_section(gaps, lines, words)
 
-    charts.missing_data("covered in full above.")
+    charts.missing_data('the "What can\'t be known" tab above lists each gap, its amount '
+                        "and the screens it affects.")
     if cost_unknown(total):
         advice = (f"ask for the costs behind these {deliveries(int(total['deliveries']))}; until "
                   f"then, set Finance's figure against about {estimate} (estimate).")

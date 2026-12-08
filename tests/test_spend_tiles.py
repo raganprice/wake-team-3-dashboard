@@ -100,3 +100,22 @@ def test_ac9_tx_coal_2024_covers_only_that_selection(engine):
     assert list(by_fuel["fuel"]) == ["coal"]
     assert round(float(by_fuel["spend"].iloc[0]) / M, 1) == 1456.8
     assert round(float(by_fuel["spend_share"].iloc[0]), 9) == 1.0
+
+
+@pytest.mark.parametrize("state", [None, "TX"])
+def test_ac45_one_fuel_tiles_reconcile(engine, state):
+    """Issue #83: with coal chosen, the tiles and headline on screen equal the
+    independent SQL answer for coal alone."""
+    from test_screen1 import open_screen, shows_count, shows_money
+
+    spend, priced, unpriced = independent(engine, 2024, state, "coal")
+    at = open_screen("2024", state or "All", "Coal")
+    tiles = {m.label: m.value.replace("\\$", "$") for m in at.metric}
+    head = at.main.title[0].value.replace("\\$", "$")
+    for where_spend, where_energy, where_price in [
+        (tiles["Fuel spend"], tiles["Energy bought (MMBtu)"], tiles["Cost per MMBtu"]),
+        (head, head, head),
+    ]:
+        assert shows_money(where_spend, spend / B, "B", 1), where_spend
+        assert shows_count(where_energy, (priced + unpriced) / B, "B", 1), where_energy
+        assert shows_money(where_price, spend / priced, "", 2), where_price

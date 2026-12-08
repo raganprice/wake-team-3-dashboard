@@ -81,7 +81,10 @@ SIDEBAR (breaker panel)     | MERIDIAN POWER · FUEL PROCUREMENT CONTROL ROOM ·
 
 The drawings below show each screen's questions in order; since Make it
 yours, each question sits in its own tab, labelled with its key number, so
-nothing the change box cites is hidden behind a closed tab.
+nothing the change box cites is hidden behind a closed tab. Only the first tab
+is open when a screen loads: a figure or name the change box cites must be in
+the box itself, a tile, a tab label or the first tab, and the missing-data line
+names a tab rather than pointing "above" (#86).
 
 ```
 CIRCUIT 0n · SCREEN NAME  (lamp)  ⚡ BACKS MOVE n  (Screens 1, 3, 4)
@@ -119,10 +122,22 @@ Fuel        [All    v]      | [Spend $53.889B] [Energy 20.891B MMBtu] [$2.699/MM
                             | $5,599.8M paid above the going rate, led by FL gas ($1,223.2M)
                             |   Q3 · ranked bars, top 10 · table of prices · "where to look
                             |        first, not a guaranteed saving"
+                            | Exact figures: $53.889B; 20.891B MMBtu; $2.699 per MMBtu
+                            |   (a small amount in M or plain: 498,235, never 0.000B)
                             | Missing data: 0.924B MMBtu (4.4%) has no cost reported
                             | WHAT WE'D CHANGE & WHY: start price reviews with FL, NC and CA gas,
                             |   $2.7B of the $5.6B above the going rate.
 ```
+
+With one fuel chosen (AC-45), every fuel share would be 100%, so the screen
+leads with that fuel's own figures instead:
+
+- Headline: "Coal: $15.7B of fuel spend and 6.6B MMBtu bought, at $2.47 per
+  MMBtu where cost was reported; $1.8B was paid above the going rate."
+- First tab, "Spend by fuel · Coal only, $15.7B": a one-line note that one
+  fuel is selected, in place of the share bars and share table.
+- Where the pairs listed are all of the fuel's spend (TX coal), the pairs tab
+  shows amounts, with no 100% share or running total.
 
 #### Screen 2 — Gas vs. coal, and prices
 
@@ -157,7 +172,8 @@ Fuel        [All    v]      | [Top-5 share 16.05%] [Unattributed 9.3%] [1,046 of
                             |
                             | The top 5 named suppliers hold 16.05%, led by Peabody (5.22%)
                             |   Q7 · percentage bars, top 10 · "Unattributed spot gas 9.3%"
-                            |        on its own line
+                            |        on its own line · line: top-5 share by fuel (coal 37.5%,
+                            |        gas 17.8%, petroleum 54.1%, coke 100.0%, only 4 suppliers)
                             | Petroleum coke is down to 4 suppliers (score 6,688)
                             |   Q8 · line for coal, gas, petroleum, 2015–2024 · table of all
                             |        four · note: named suppliers fell (coal 362 → 178)
@@ -166,7 +182,9 @@ Fuel        [All    v]      | [Top-5 share 16.05%] [Unattributed 9.3%] [1,046 of
                             |        relying on one · "exposure only"
                             | Missing data: Unattributed 9.3% of energy; similar names not merged
                             | WHAT WE'D CHANGE & WHY: bring in a second supplier at plants that
-                            |   rely on one, starting with coal (152 of 200 plants).
+                            |   rely on one, starting with coal (152 of 200 plants), where
+                            |   Peabody alone delivered 988.0M MMBtu of coal (its 990.2M in
+                            |   the ranking is all fuels).
 ```
 
 #### Screen 4 — Contract vs. spot
@@ -191,20 +209,26 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
                             |   both sides; spot within 5% of contract reads "about the same"
                             | Missing data: energy with no cost; no contract label (2 deliveries,
                             |   MMBtu); tolling with no cost
-                            | WHAT WE'D CHANGE & WHY: renegotiate at the 5 plants listed ($99.5M
-                            |   of $153.6M); keep coal on contract, where spot swings 22.9% a year against 6.4%.
+                            | WHAT WE'D CHANGE & WHY: renegotiate the coal contracts at H L
+                            |   Spurlock ($35.4M), Cumberland ($22.9M), E C Gaston ($19.8M) and
+                            |   Williams ($11.2M) and the gas contract at CPV Towantic ($10.2M):
+                            |   $99.5M of $153.6M; keep coal on contract, where spot swings
+                            |   22.9% a year against 6.4%. Each plant carries its own saving,
+                            |   so the box does not lean on the closed Plants tab (#86).
 ```
 
 #### Screen 5 — Fuel cost vs. customer prices
 
 ```
-SIDEBAR                     | Customer prices rose 20.4% since 2015 while fuel cost rose 1.1%;
-Start year  [2015 v]        | the two have moved apart (association only).
+SIDEBAR                     | Nationally, customer prices rose 20.4% since 2015 while fuel cost
+Start year  [2015 v]        | rose 1.1%; the two have moved apart (association only).
 End year    [2024 v]        |
-State       [All    v]      | [Customer price +20.4%] [Fuel cost +1.1%] [Fell together 44.8%]
-Customer    [All    v]      | [33 of 46 states move together]
+State       [All    v]      | [Customer price per MWh (national average) $124.58 +20.4%]
+Customer    [All    v]      | [Fuel cost per MMBtu (national average) $2.699 +1.1%]
+                            | [Fell together, all states 44.8%] [33 of 46 scored states move together]
   class                     |
-                            | Customer price index reached 121.4 against 104.2 for fuel cost
+                            | In the middle state of the 47, the customer price index reached
+                            |   121.4 against 104.2 for fuel cost
                             |   Q13 · line: fuel cost and customer price, 2015 = 100
                             | KY, HI and TN move together most; WY, NE and OH least
                             |   Q14 · ranked bars, 5 strongest and 5 weakest · all 46 in an
@@ -214,9 +238,13 @@ Customer    [All    v]      | [33 of 46 states move together]
                             | Missing data: DC and VT have no fuel data; customer prices leave
                             |   out about 19% of revenue; no 2025
                             | WHAT WE'D CHANGE & WHY: don't point to fuel when explaining price
-                            |   rises: customer prices are up 21.4% since 2015 against 4.2% for
-                            |   fuel cost, and when fuel cost fell, customer prices fell only
-                            |   44.8% of the time.
+                            |   rises: nationally, customer prices are up 20.4% since 2015
+                            |   while fuel cost is up 1.1% (the middle state of the 47:
+                            |   customer prices up 21.4%, fuel cost up 4.2%), and across all
+                            |   states, when fuel cost fell, customer prices fell only 44.8%
+                            |   of the time.
+                            | Every figure says whose it is: "national", "middle state" or
+                            |   "all states" (or the chosen state's name).
 ```
 
 #### Screen 6 — Do the numbers tie out
@@ -235,7 +263,8 @@ Fuel        [All    v]      | [Total $53.889B] [~$56.658B all-in, est.] [Unprice
                             |   Q17 · table of bridge lines with amounts
                             | Petroleum is 37.0% unpriced; everything else under 5%
                             |   Q18 · table: gap, amount, screens affected
-                            | Missing data: covered in full above
+                            | Missing data: the "What can't be known" tab above lists each gap,
+                            |   its amount and the screens it affects (#86)
                             | WHAT WE'D CHANGE & WHY: check $53.889B against Finance before the
                             |   review; if it differs, start with the unpriced deliveries (about $2,769M).
 ```
@@ -312,6 +341,9 @@ the chart with the team before building it, and add a row here.
   (changed at the mockup sign-off, 2026-11-30, Kylie Judy for the
   stakeholder: whole-dollar billions crowded the tile row). Headlines may
   give more precision where the spec's checked figure needs it ($53.889B).
+- An exact figure never rounds away to zero: under 0.1B it is given in M
+  (4.2M), under 1M as a plain number (498,235), never "0.000B" (review F13,
+  #84).
 - Nothing on a tile is cut off: on every screen and the cover, a tile's
   number and label show in full, wrapping onto a second line rather than
   ending in "…". Labels stay short (about 30 characters at most) so most fit

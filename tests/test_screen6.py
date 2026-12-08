@@ -451,3 +451,21 @@ def test_review71_unpriced_share_of_every_fuel_is_recomputed_under_a_filter(raw)
             assert "under 0.1%" in amount, fuel
         else:
             assert shows_percent(amount, 100 * share), f"{fuel}: {amount}"
+
+
+# ---------------------------------------------------------------- review fixes (Issue #86)
+
+
+def test_ac41_missing_data_line_names_the_tab():
+    """The missing-data line names the tab that lists the gaps, rather than pointing
+    "above" into a tab that is closed when the screen loads (design.md, Every
+    screen's frame)."""
+    at = open_screen()
+    line = next(l for l in page_text(at).splitlines() if l.startswith("Missing data:"))
+    assert "covered in full above" not in line, line
+    assert any(str(t.label).startswith("What can't be known") for t in at.tabs), (
+        "no 'What can't be known' tab on the screen"
+    )
+    assert re.search(r"What can't be known[^\n]*\btab\b", line), (
+        f"the missing-data line does not name the What can't be known tab: {line!r}"
+    )

@@ -200,7 +200,9 @@ def _share_charts(at):
 
 @pytest.mark.parametrize(
     "year, state, fuel",
-    [("2024", "All", "All"), ("2019", "TX", "All"), ("2024", "All", "Coal")],
+    # One fuel selected draws no share bars (AC-45, #83): the Coal-only case
+    # was removed, approved by Ragan Price (student), 2026-12-08.
+    [("2024", "All", "All"), ("2019", "TX", "All")],
 )
 def test_ac3_fuel_shares_add_to_100_and_amounts_to_spend_tile(engine, year, state, fuel):
     at = open_screen(year, state, fuel)
@@ -318,3 +320,47 @@ def test_selection_with_no_cost_reported_shows_a_note_not_an_error():
     assert shows_percent(text, 100.0), "100% of energy with no cost not stated"
     last = [el for el in _leaves(at.main) if _element_text(el).strip()][-1]
     assert CHANGE_BOX in _element_text(last), "the screen does not end with the change box"
+
+
+# Issue #83: one fuel chosen. TX + coal is included because there the single
+# state-and-fuel pair would also read as 100% of spend.
+ONE_FUEL = [("All", "Coal"), ("TX", "Coal")]
+LEAD_TILES = ["Fuel spend", "Energy bought (MMBtu)", "Cost per MMBtu"]
+
+
+@pytest.mark.parametrize("state, fuel", ONE_FUEL)
+def test_ac45_one_fuel_leads_with_fuel_figures(engine, state, fuel):
+    from dashboard import metrics
+
+    at = open_screen("2024", state, fuel)
+    assert [m.label for m in at.metric][:3] == LEAD_TILES
+    row = metrics.spend_tiles(engine, 2024, None if state == "All" else state, "coal").iloc[0]
+    head = at.main.title[0].value.replace("\\$", "$")
+    assert fuel.lower() in head.lower(), f"the headline does not name the fuel: {head}"
+    assert shows_money(head, float(row["spend"]) / 1e9, "B", 1), f"no fuel spend in: {head}"
+    assert shows_count(head, float(row["mmbtu"]) / 1e9, "B", 1), f"no energy bought in: {head}"
+    assert shows_money(head, float(row["cost_per_mmbtu"]), "", 2), f"no cost per MMBtu in: {head}"
+
+
+@pytest.mark.parametrize("state, fuel", ONE_FUEL)
+def test_ac45_one_fuel_note_replaces_share_chart(state, fuel):
+    at = open_screen("2024", state, fuel)
+    assert not _share_charts(at), "the spend-by-fuel share bars are still drawn"
+    text = page_text(at)
+    assert re.search(r"one fuel (is )?selected", text, re.IGNORECASE), "no one-fuel note"
+    everything = "\n".join([text] + [t.label for t in at.tabs]).replace("\\$", "$")
+    everything = re.sub(r"<style.*?</style>", "", everything, flags=re.DOTALL)  # styling, not words
+    full = [line for line in everything.splitlines() if re.search(r"(?<![\d.])100(\.0)?%", line)]
+    assert not full, f"the screen still reports a 100% share: {full}"
+
+
+def test_ac45_headline_keeps_spend_apart_from_energy(engine):
+    """Review of #89: spend and price cover priced deliveries only, so the headline
+    must not say the spend bought all the energy; an expensive fuel keeps its cents."""
+    from dashboard import metrics
+
+    row = metrics.spend_tiles(engine, 2024, None, "petroleum").iloc[0]
+    head = open_screen("2024", "All", "Petroleum").main.title[0].value.replace("\\$", "$")
+    assert shows_money(head, float(row["cost_per_mmbtu"]), "", 2), f"no cents in the price: {head}"
+    assert "where cost was reported" in head, head
+    assert "spend bought" not in head, head

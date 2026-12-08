@@ -197,6 +197,41 @@ def test_ac22_bad_year_largest_supplier_per_fuel_and_exposure_2024():
         )
 
 
+def change_box(at) -> str:
+    """The screen's last element, the "What we'd change & why" box, as text."""
+    last = [el for el in _leaves(at.main) if _element_text(el).strip()][-1]
+    return _element_text(last).replace("\\$", "$")
+
+
+def test_ac22_change_box_says_mmbtu_of_coal():
+    """Review F6 (#84): the box's 988.0M is coal only, so it says so; the
+    ranking's 990.2M is Peabody across all fuels."""
+    box = change_box(open_screen())
+    assert re.search(r"Peabody Coal Sales alone delivered 988\.0M MMBtu of coal\b", box), (
+        f"the change box does not say '988.0M MMBtu of coal': {box!r}"
+    )
+
+
+def tab_text(at, starts: str) -> str:
+    """Everything shown inside the tab whose label starts with `starts`."""
+    tabs = [t for t in at.tabs if t.label.startswith(starts)]
+    assert tabs, f"no '{starts}' tab; tabs are {[t.label for t in at.tabs]}"
+    return " ".join(_element_text(el) for el in _leaves(tabs[0])).replace("\\$", "$")
+
+
+def test_ac19_top_suppliers_tab_shows_share_by_fuel():
+    """Review F7 (#84): the Top suppliers tab gives the top-5 share by fuel in
+    one line, not only the Concentration tab's table."""
+    text = tab_text(open_screen(), "Top suppliers")
+    for fuel, pct in (("coal", 37.5), ("natural gas", 17.8), ("petroleum", 54.1),
+                      ("petroleum coke", 100.0)):
+        found = re.findall(rf"\b{fuel}\b(?! coke)\W+(\d+(?:\.\d+)?)%", text, re.I)
+        assert any(round(float(p), 1) == pct for p in found), (
+            f"the Top suppliers tab does not give {fuel} a top-5 share of {pct}%"
+        )
+    assert re.search(r"\b4 suppliers\b", text), "petroleum coke's 4 suppliers not stated in the tab"
+
+
 def test_ac23_plants_relying_on_one_supplier_by_fuel_2024():
     at = open_screen()
     rows = table_rows(at)

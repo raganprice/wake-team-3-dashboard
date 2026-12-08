@@ -312,6 +312,10 @@ the chart with the team before building it, and add a row here.
   (changed at the mockup sign-off, 2026-11-30, Kylie Judy for the
   stakeholder: whole-dollar billions crowded the tile row). Headlines may
   give more precision where the spec's checked figure needs it ($53.889B).
+- Nothing on a tile is cut off: on every screen and the cover, a tile's
+  number and label show in full, wrapping onto a second line rather than
+  ending in "…". Labels stay short (about 30 characters at most) so most fit
+  on one line (Issue #80, from the dashboard review).
 - Tile comparisons are neutral gray, never green or red by default.
 - Bars start at zero.
 

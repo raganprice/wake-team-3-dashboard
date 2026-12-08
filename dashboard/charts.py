@@ -161,6 +161,7 @@ CONTROL_ROOM_CSS = """
 def control_room() -> None:
     """Load the control room styles; call once per page, before any screen."""
     st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
+    st.markdown(tile_wrap_css(), unsafe_allow_html=True)
 
 
 def tile_wrap_css() -> str:
@@ -171,7 +172,13 @@ def tile_wrap_css() -> str:
     inside each tile's value and label wrap onto a second line instead, with
     nothing hidden. control_room() loads them on every page, the cover too.
     """
-    raise NotImplementedError("Issue #80")
+    return """<style>
+[data-testid="stMetricValue"] > div,
+[data-testid="stMetricLabel"] > div,
+[data-testid="stMetricLabel"] p {
+  white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; overflow-wrap: break-word; }
+</style>"""
 
 
 def circuit_label(number: int, name: str, move: str | None = None) -> None:

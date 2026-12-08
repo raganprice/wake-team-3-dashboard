@@ -349,5 +349,6 @@ def test_ac45_one_fuel_note_replaces_share_chart(state, fuel):
     text = page_text(at)
     assert re.search(r"one fuel (is )?selected", text, re.IGNORECASE), "no one-fuel note"
     everything = "\n".join([text] + [t.label for t in at.tabs]).replace("\\$", "$")
+    everything = re.sub(r"<style.*?</style>", "", everything, flags=re.DOTALL)  # styling, not words
     full = [line for line in everything.splitlines() if re.search(r"(?<![\d.])100(\.0)?%", line)]
     assert not full, f"the screen still reports a 100% share: {full}"

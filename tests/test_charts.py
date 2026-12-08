@@ -4,6 +4,8 @@ These run without the database. They guard the rules every view relies on,
 so a change to dashboard/charts.py that breaks one shows up here first.
 """
 
+import re
+
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
@@ -107,3 +109,82 @@ def test_kpi_row_shortens_large_values_and_their_comparison():
     app = AppTest.from_function(page).run()
     assert app.metric[0].value == "$53.9B"
     assert app.metric[0].delta == "-$4.1B vs 2023"
+
+
+# ------------------------------------------- Issue #80: tiles show in full
+
+
+def _rules(css: str) -> list[tuple[str, dict[str, str]]]:
+    """Each style rule as (selector, {property: value}), comments dropped."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    found = []
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        decls = {}
+        for part in body.split(";"):
+            if ":" in part:
+                prop, value = part.split(":", 1)
+                decls[prop.strip().lower()] = value.replace("!important", "").strip().lower()
+        found.append((selector.strip(), decls))
+    return found
+
+
+def _wraps_in_full(css: str, testid: str) -> bool:
+    """True when a rule reaches inside the tile part `testid` (Streamlit puts
+    its one-line cut on the text inside, not the part itself) and lets that
+    text wrap with nothing hidden."""
+    inside = re.compile(rf'{testid}"\]\s*(>\s*)?(\*|div|p)\b')
+    for selector, decls in _rules(css):
+        if not any(inside.search(s) for s in selector.split(",")):
+            continue
+        if (decls.get("white-space") == "normal"
+                and decls.get("overflow") == "visible"
+                and decls.get("text-overflow", "clip") == "clip"):
+            return True
+    return False
+
+
+def _page_css(app) -> str:
+    """Every style block the page loaded."""
+    return "\n".join(m.value for m in app.markdown if "<style" in m.value)
+
+
+def test_ac23_tile_values_wrap_in_full():
+    """AC-23's counts sit in tiles on Screen 3; review F1 saw '1,046 of …' and
+    '4 of 4 fu…'. Each value shows whole and wraps rather than being cut."""
+    def page():
+        from dashboard import charts
+
+        charts.control_room()
+        charts.kpi_row([
+            {"label": "Coal plants on one supplier", "value": "152 of 200", "kind": "text"},
+            {"label": "Gas plants on one supplier", "value": "640 of 731", "kind": "text"},
+            {"label": "Petroleum plants on one supplier", "value": "250 of 257", "kind": "text"},
+            {"label": "Fuels with petroleum coke on one supplier", "value": "4 of 4 fuels",
+             "kind": "text"},
+        ])
+
+    app = AppTest.from_function(page).run()
+    assert [m.value for m in app.metric] == ["152 of 200", "640 of 731", "250 of 257", "4 of 4 fuels"]
+    assert _wraps_in_full(charts.tile_wrap_css(), "stMetricValue"), \
+        "no rule lets a tile's value wrap in full"
+    assert charts.tile_wrap_css() in _page_css(app), "control_room() does not load the wrap rules"
+
+
+def test_ac8_tile_labels_wrap_in_full():
+    """AC-8's tile is labelled 'Energy with no cost reported'; review F3 saw
+    'ENERGY WITH NO COST REP…'. Each label shows whole and wraps rather than
+    being cut, on every page (cover included, as control_room() loads it)."""
+    def page():
+        from dashboard import charts
+
+        charts.control_room()
+        charts.kpi_row([
+            {"label": "Energy bought (MMBtu)", "value": 20.891e9, "kind": "count"},
+            {"label": "Energy with no cost reported", "value": 0.044, "kind": "percent"},
+        ])
+
+    app = AppTest.from_function(page).run()
+    assert app.metric[1].label == "Energy with no cost reported"
+    assert _wraps_in_full(charts.tile_wrap_css(), "stMetricLabel"), \
+        "no rule lets a tile's label wrap in full"
+    assert charts.tile_wrap_css() in _page_css(app), "control_room() does not load the wrap rules"

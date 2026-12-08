@@ -163,6 +163,17 @@ def control_room() -> None:
     st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
 
 
+def tile_wrap_css() -> str:
+    """The style rules that show every tile's number and label in full.
+
+    Streamlit cuts a long tile value or label to one line ending in "…"
+    ("4 of 4 fu…", "ENERGY WITH NO COST REP…"). These rules let the text
+    inside each tile's value and label wrap onto a second line instead, with
+    nothing hidden. control_room() loads them on every page, the cover too.
+    """
+    raise NotImplementedError("Issue #80")
+
+
 def circuit_label(number: int, name: str, move: str | None = None) -> None:
     """The small label that opens each screen: a lit lamp, the circuit's name
     and, on a screen that proves one of the cover's moves, which one."""

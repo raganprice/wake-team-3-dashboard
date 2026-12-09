@@ -112,7 +112,7 @@ def test_kpi_row_shows_each_tile_with_its_comparison():
 
     app = AppTest.from_function(page).run()
     assert [m.value for m in app.metric] == ["$2,329", "59"]
-    assert app.metric[0].delta == "+$13 vs last year"
+    assert app.metric[0].delta == r"+\$13 vs last year"
 
 
 def test_kpi_row_shortens_large_values_and_their_comparison():
@@ -124,7 +124,7 @@ def test_kpi_row_shortens_large_values_and_their_comparison():
 
     app = AppTest.from_function(page).run()
     assert app.metric[0].value == "$53.9B"
-    assert app.metric[0].delta == "-$4.1B vs 2023"
+    assert app.metric[0].delta == r"-\$4.1B vs 2023"
 
 
 # ------------------------------------------- Issue #80: tiles show in full
@@ -204,3 +204,33 @@ def test_ac8_tile_labels_wrap_in_full():
     assert _wraps_in_full(charts.tile_wrap_css(), "stMetricLabel"), \
         "no rule lets a tile's label wrap in full"
     assert charts.tile_wrap_css() in _page_css(app), "control_room() does not load the wrap rules"
+
+
+# ------------------------------------- Issue #82: dollar signs in comparisons
+
+
+def test_ac15_tile_comparison_escapes_dollar_signs():
+    """AC-15's blended-price tile reads '+$0.030 vs $2.669 in 2015'; review F2
+    saw the $ signs vanish and the text between them turn into math. Every
+    tile's comparison line keeps its dollar signs: each $ reaches Streamlit
+    escaped, whichever way the tile builds its comparison."""
+    def page():
+        from dashboard import charts
+
+        charts.kpi_row([
+            # Screen 2's tile, as streamlit_app.py builds it
+            {"label": "Blended price per MMBtu", "value": 2.699, "kind": "price",
+             "delta": 0.030, "versus": "vs $2.669 in 2015"},
+            # a tile that compares with an earlier value
+            {"label": "Spend", "value": 53.9e9, "kind": "money",
+             "was": {"value": 49.8e9, "when": "in 2015"}},
+            # a text tile whose comparison is written out
+            {"label": "Spend on one supplier", "value": "$1.2B of $3.4B", "kind": "text",
+             "delta": "up $0.2B from $1.0B", "arrow": "off"},
+        ])
+
+    app = AppTest.from_function(page).run()
+    deltas = [m.delta for m in app.metric]
+    assert deltas[0] == r"+\$0.030 vs \$2.669 in 2015"
+    for delta in deltas:
+        assert not re.search(r"(?<!\\)\$", delta), f"bare $ in tile comparison: {delta!r}"

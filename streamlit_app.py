@@ -1366,7 +1366,10 @@ def price_section(now: pd.DataFrame, history: pd.DataFrame, year, words) -> str:
             "gap": gaps.values,
             "label": [("+" if g >= 0 else "-") + f"${abs(g):,.3f}" for g in gaps],
         })
-        charts.show(charts.ranked_bar(bars, "fuel", "gap", labels="label"))
+        # Gas keeps the amber it has on Screens 1-2 (design.md, Color).
+        charts.show(charts.ranked_bar(
+            bars, "fuel", "gap", labels="label",
+            highlight=FUEL_NAME["natural_gas"] if "natural_gas" in gaps.index else None))
     else:
         charts.headline(f"No fuel has both a contract and a spot price in {words}", note)
         charts.nothing_to_show(f"a contract-to-spot comparison in {words}")

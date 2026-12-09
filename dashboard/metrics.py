@@ -322,6 +322,25 @@ def above_going_rate(engine: sqlalchemy.Engine, year: int, state: str | None = N
     )
 
 
+def named_suppliers(engine: sqlalchemy.Engine, year: int, state: str | None = None,
+                    fuel: str | None = None) -> int:
+    """Named suppliers that delivered in the year, all chosen fuels together.
+
+    Names are matched as for M7 and M8 (case, spacing and punctuation ignored);
+    Unattributed is left out. A supplier of two fuels counts once. Screen 3
+    sets this against 2015 (Issue #87).
+    """
+    return int(read_sql(
+        engine,
+        f"""
+        SELECT COUNT(DISTINCT {SUPPLIER_KEY})::int AS n
+        FROM fuel_receipt
+        WHERE {FILTERS} AND fuel_group_code IS NOT NULL AND {NAMED_SUPPLIER}
+        """,
+        _filter_params(year, state, fuel),
+    ).iloc[0]["n"])
+
+
 def supplier_concentration(engine: sqlalchemy.Engine, start_year: int, end_year: int,
                            state: str | None = None) -> pd.DataFrame:
     """M8: supplier concentration score (HHI) for each fuel and year.
@@ -711,8 +730,10 @@ def fall_together(engine: sqlalchemy.Engine, start_year: int, end_year: int,
     Scored states only (both measures in every year, as for M16). For each:
     fuel_falls (years fuel cost fell), both_fall (of those, years customer
     price also fell), rate (both_fall / fuel_falls; blank with no falls),
-    fuel_lower (fuel cost lower in end_year than start_year) and
-    price_higher (customer price higher in end_year than start_year).
+    fuel_lower (fuel cost lower in end_year than start_year),
+    price_higher (customer price higher in end_year than start_year), and the
+    comparison for the rate (Issue #87): fuel_rises (years fuel cost rose) and
+    price_falls_on_rise (of those, years customer price fell anyway).
     `customer_class` applies to customer price only.
     """
     lv, ch = _yearly_changes(engine, start_year, end_year, customer_class)
@@ -729,9 +750,12 @@ def fall_together(engine: sqlalchemy.Engine, start_year: int, end_year: int,
             "rate": both / falls if falls else float("nan"),
             "fuel_lower": bool(lv["fuel"].loc[s, end_year] < lv["fuel"].loc[s, start_year]),
             "price_higher": bool(lv["price"].loc[s, end_year] > lv["price"].loc[s, start_year]),
+            "fuel_rises": int((pair["f"] > 0).sum()),
+            "price_falls_on_rise": int(((pair["f"] > 0) & (pair["c"] < 0)).sum()),
         })
     return pd.DataFrame(rows, columns=["state", "fuel_falls", "both_fall", "rate",
-                                       "fuel_lower", "price_higher"])
+                                       "fuel_lower", "price_higher", "fuel_rises",
+                                       "price_falls_on_rise"])
 
 
 # M13: trend years run 2015-2024 only (AC-16); 2025 is a part year.

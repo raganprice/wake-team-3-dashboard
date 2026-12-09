@@ -133,6 +133,11 @@ def load_top5_by_fuel(year, state):
 
 
 @st.cache_data(ttl=600)
+def load_named_suppliers(year, state, fuel):
+    return metrics.named_suppliers(db.get_engine(), year, state, fuel)
+
+
+@st.cache_data(ttl=600)
 def load_concentration(start_year, end_year, state):
     return metrics.supplier_concentration(db.get_engine(), start_year, end_year, state)
 
@@ -1104,15 +1109,21 @@ def screen_suppliers() -> None:
         charts.takeaway(f"The top {top_n} named suppliers hold "
                         f"{charts.exact(top5, 'percent', '')}, and {reliance}.")
 
-    # Tiles. Each against last year; 2025 is partial (Jan–Nov), so, as on
-    # Screen 1, its tiles show no change against a full 2024.
+    # Tiles. Three against last year, named suppliers against 2015 (Issue #87).
+    # 2015 has no year before it, and 2025 is partial (Jan–Nov), so, as on
+    # Screen 1, their tiles show no change and say why.
     # A share's change is written "up from 41.1% in 2023", never "+1.0%": that would read as growth.
-    top5_delta = single_delta = None
-    top5_arrow = "auto"
-    unattributed_was = None
-    if FIRST_YEAR < year < 2025:
+    why_none = (f"{FIRST_YEAR} is the first year of data" if year == FIRST_YEAR
+                else "Partial: Jan–Nov, preliminary" if year > LAST_FULL_YEAR else None)
+    # A selection with nothing to compare last year: say so, not a change from zero.
+    no_prior = why_none or f"no {year - 1} figure to compare"
+    top5_delta = single_delta = no_prior
+    top5_arrow = single_arrow = "off"
+    unattributed_tile = {"label": "Unattributed energy", "kind": "text",
+                         "value": charts.fmt(unattributed["unattributed_share"] or 0, "percent"),
+                         "delta": no_prior, "arrow": "off"}
+    if not why_none:
         versus = f"vs {year - 1}"
-        # No named deliveries last year: show no comparison, not a change from zero.
         prior_share = load_supplier_share(year - 1, state, fuel)
         if not prior_share.empty:
             before = prior_share["share"].head(5).sum()
@@ -1121,22 +1132,34 @@ def screen_suppliers() -> None:
             top5_delta = f"{move} {charts.exact(before, 'percent', '')} in {year - 1}"
         prior_u = load_unattributed(year - 1, state, fuel).iloc[0]["unattributed_share"]
         if pd.notna(prior_u) and pd.notna(unattributed["unattributed_share"]):
-            unattributed_was = {"value": prior_u, "when": f"in {year - 1}"}
+            unattributed_tile = {"label": "Unattributed energy", "kind": "percent",
+                                 "value": unattributed["unattributed_share"],
+                                 "was": {"value": prior_u, "when": f"in {year - 1}"}}
         prior_single = load_single_supplier(year - 1, state, fuel)
         if not prior_single.empty:
             change = over - int(prior_single["over_half"].sum())
-            single_delta = with_sign(change, f"{abs(change):,} {versus}")
+            single_delta, single_arrow = with_sign(change, f"{abs(change):,} {versus}"), "auto"
+    named = load_named_suppliers(year, state, fuel)
+    named_delta, named_arrow = why_none, "off"
+    if not why_none:
+        then = load_named_suppliers(FIRST_YEAR, state, fuel)
+        if not then:
+            named_delta = f"none named in {FIRST_YEAR}"
+        elif named == then:
+            named_delta = f"unchanged from {then:,} in {FIRST_YEAR}"
+        else:
+            named_arrow = "up" if named > then else "down"
+            named_delta = f"{named_arrow} from {then:,} in {FIRST_YEAR}"
     charts.kpi_row([
         {"label": f"Top-{top_n} supplier share", "kind": "text",
          "value": charts.exact(top5, "percent", ""), "delta": top5_delta, "arrow": top5_arrow},
-        {"label": "Unattributed energy", "kind": "percent",
-         "value": unattributed["unattributed_share"] or 0, "was": unattributed_was},
+        unattributed_tile,
         # A plant burning two fuels counts once per fuel: the tile counts pairs.
         {"label": "Plant-and-fuel pairs on one supplier", "kind": "text",
-         "value": f"{over:,} of {total_pairs:,}", "delta": single_delta},
-        {"label": f"Concentration up since {FIRST_YEAR}", "kind": "text",
-         "value": concentration_tile(rose, compared, since),
-         "delta": "Partial: Jan–Nov, preliminary" if partial else None},
+         "value": f"{over:,} of {total_pairs:,}", "delta": single_delta, "arrow": single_arrow},
+        # A supplier of two fuels counts once.
+        {"label": "Named suppliers", "kind": "text", "value": f"{named:,}",
+         "delta": named_delta, "arrow": named_arrow},
     ])
     same_months_section(year, state, fuel, same_plants)
 
@@ -1862,18 +1885,27 @@ def screen_fuel_vs_price() -> None:
          "kind": "text", "delta": f"{fuel_pct} vs {per_mmbtu(fuel_start)} in {start}"},
     ]
     # The fall-together rate is one state's, or all states' years pooled: say which.
+    # Its comparison is how often customer price fell when fuel cost rose (Issue #87).
     pooled = state or "all states"
     if rate is not None:
+        mine_falls = falls[falls["state"] == state] if state else falls
+        rises = int(mine_falls["fuel_rises"].sum())
+        anyway = int(mine_falls["price_falls_on_rise"].sum())
+        versus = (f"vs {percent(anyway / rises)} when fuel cost rose ({anyway} of {rises})"
+                  if rises else "fuel cost never rose: nothing to compare")
         tiles.append({"label": f"Fell together, {pooled} ({both} of {fell} fuel-cost falls)",
-                      "value": percent(rate), "kind": "text"})
+                      "value": percent(rate), "kind": "text", "delta": versus, "arrow": "off"})
+    # A chosen state's score is set against the middle scored state's. With no state
+    # chosen, "33 of 46 states move together" has no fair comparison, so it has no
+    # tile: its count leads the Move together tab's label (Issue #87).
     if state:
         mine = scored[scored["state"] == state]["correlation"]
         if len(mine):
+            middle = scored["correlation"].median()
             tiles.append({"label": "Move-together score (-1 to 1)",
-                          "value": score(mine.iloc[0]), "kind": "text"})
-    elif len(scored):
-        tiles.append({"label": "Scored states that move together (positive score)", "kind": "text",
-                      "value": f"{together} of {len(scored)}"})
+                          "value": score(mine.iloc[0]), "kind": "text",
+                          "delta": f"vs {score(middle)} for the middle scored state of "
+                                   f"{len(scored)}", "arrow": "off"})
     charts.kpi_row(tiles)
 
     labels = [f"Price vs fuel cost · {state or 'national'} price {price_pct}, fuel {fuel_pct}",
@@ -2228,32 +2260,54 @@ def tie_out_takeaway(total: pd.Series, unpriced: pd.Series, spend: str, estimate
                         f"cost reported would add about {estimate} (estimate)")
 
 
-def tie_out_tiles(total: pd.Series, lines: pd.DataFrame, share: float, spend: str,
-                  estimate: str) -> None:
-    """The four headline numbers, each with a line saying what it covers.
+def tie_out_tiles(total: pd.Series, lines: pd.DataFrame, spend: str, estimate: str,
+                  year: int, prior: tuple[pd.Series, pd.DataFrame] | None) -> None:
+    """The four headline numbers, each against the year before (Issue #87).
 
-    `share` is the Unattributed supplier's fraction of energy bought.
+    `prior` is the year before's total row and bridge lines, under the same
+    filters; None when there is no year before to compare (2015) or the year
+    is partial (2025), and the tiles then say why.
     """
-    unknown = cost_unknown(total)
+    why_none = (f"{FIRST_YEAR} is the first year of data" if year == FIRST_YEAR
+                else "Partial: Jan–Nov, preliminary" if year > LAST_FULL_YEAR else None)
+    before_total, before_lines = prior if prior else (None, None)
+    had = before_total is not None and before_total["deliveries"] > 0
+
+    def against(now, before, unit: str = "") -> tuple[str, str]:
+        """A comparison such as "-16.7% vs $64.715B in 2023", or why there is none; and its arrow."""
+        if why_none:
+            return why_none, "off"
+        if before is None:
+            return f"no {year - 1} figure to compare", "off"
+        shown = f"vs {dollars(before, unit)} in {year - 1}"
+        if now is None or not before:  # unknown now, or a change from $0: no percentage
+            return shown, "off"
+        return f"{now / before - 1:+.1%} {shown}", "auto"
+
     supplier = lines.loc["unattributed"]
     missing = int(supplier["deliveries"] - supplier["priced"])
-    charts.kpi_row([
-        {"label": "Dashboard total", "kind": "text", "value": spend,
-         "delta": "no delivery reports a cost" if unknown else "reported costs only",
-         "arrow": "off"},
-        {"label": "All-in total (estimate)", "kind": "text", "value": dollars(total["all_in"]),
-         "delta": ("estimate only: no reported total" if unknown
-                   else f"estimate: adds {estimate} to the total"), "arrow": "off"},
-        {"label": "Unpriced deliveries (estimate)", "kind": "text", "value": estimate,
-         "delta": f"{deliveries(int(lines.loc['unpriced', 'deliveries']))} with no cost",
-         "arrow": "off"},
-        {"label": "Unattributed supplier spend", "kind": "text",
-         "value": metrics.CANNOT_BE_KNOWN if cost_unknown(supplier)
-         else dollars(supplier["amount"]),
-         "delta": f"{share_words(share)} of energy bought"
-                  + (f"; {missing:,} with no cost" if missing else ""),
-         "arrow": "off"},
-    ])
+    was = before_lines.loc["unattributed"] if had else None
+    tiles = [
+        ("Dashboard total", spend,
+         against(None if cost_unknown(total) else total["spend"],
+                 before_total["spend"] if had and not cost_unknown(before_total) else None)),
+        ("All-in total (estimate)", dollars(total["all_in"]),
+         against(total["all_in"], before_total["all_in"] if had else None)),
+        ("Unpriced deliveries (estimate)", estimate,
+         against(total["unpriced_estimate"],
+                 before_total["unpriced_estimate"] if had else None, "M")),
+        ("Unattributed supplier spend",
+         metrics.CANNOT_BE_KNOWN if cost_unknown(supplier) else dollars(supplier["amount"]),
+         against(None if cost_unknown(supplier) else supplier["amount"],
+                 was["amount"] if was is not None and not cost_unknown(was) else None)),
+    ]
+    rows = []
+    for label, value, (delta, arrow) in tiles:
+        if label == "Unattributed supplier spend" and missing:
+            delta += f"; {missing:,} with no cost"
+        rows.append({"label": label, "kind": "text", "value": value, "delta": delta,
+                     "arrow": arrow})
+    charts.kpi_row(rows)
 
 
 def compare_section(total: pd.Series, zeros: int, spend: str, words: str) -> None:
@@ -2290,7 +2344,12 @@ def screen_tie_out() -> None:
         return
 
     tie_out_takeaway(total, unpriced, spend, estimate, words)
-    tie_out_tiles(total, lines, gaps.loc["unattributed", "share"], spend, estimate)
+    prior = None
+    if FIRST_YEAR < year <= LAST_FULL_YEAR:
+        before = load_total_to_check(year - 1, state, fuel)
+        prior = (before[before["year"].isna()].iloc[0],
+                 load_bridge_lines(year - 1, state, fuel).set_index("line"))
+    tie_out_tiles(total, lines, spend, estimate, year, prior)
     same_months_section(year, state, fuel, same_plants)
     tabs = question_tabs([
         f"Compare with Finance · {spend}",

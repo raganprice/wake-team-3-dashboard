@@ -14,6 +14,8 @@ correlation from -1 to 1), "price" ($2.699, dollars per MMBtu to the three
 decimals spec.md checks).
 """
 
+import re
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -231,9 +233,13 @@ def exact(value, kind: str, unit: str) -> str:
     return f"{sign}{dollar}{abs(float(value)) / div:,.{places}f}{unit}"
 
 
-def safe(text: str) -> str:
-    """Text with its dollar signs kept as dollars: Streamlit reads a pair of $ as math."""
-    return text.replace("$", r"\$")
+def safe(text: str | None) -> str | None:
+    """Text with its dollar signs kept as dollars: Streamlit reads a pair of $ as math.
+
+    No text (a tile with no comparison) passes through as None. A $ that is
+    already escaped stays as it is, so text escaped twice still reads right.
+    """
+    return re.sub(r"(?<!\\)\$", r"\\$", text) if text else text
 
 
 def takeaway(text: str) -> None:
@@ -268,8 +274,8 @@ def kpi_row(tiles: list[dict]) -> None:
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         if tile["kind"] == "text":
-            column.metric(tile["label"], tile["value"], tile.get("delta"), delta_color="off",
-                          delta_arrow=tile.get("arrow", "auto"))
+            column.metric(tile["label"], tile["value"], safe(tile.get("delta")),
+                          delta_color="off", delta_arrow=tile.get("arrow", "auto"))
             continue
         delta, arrow = None, "auto"
         if tile.get("was") is not None:
@@ -290,8 +296,8 @@ def kpi_row(tiles: list[dict]) -> None:
             if tile.get("versus"):
                 delta += f" {tile['versus']}"
         # Comparisons stay neutral gray: color is kept for the accent and for a loss.
-        column.metric(tile["label"], fmt(tile["value"], tile["kind"]), delta, delta_color="off",
-                      delta_arrow=arrow)
+        column.metric(tile["label"], fmt(tile["value"], tile["kind"]),
+                      safe(delta), delta_color="off", delta_arrow=arrow)
 
 
 def ranked_bar(

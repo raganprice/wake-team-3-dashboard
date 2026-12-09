@@ -22,10 +22,13 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard import metrics
+from dashboard.charts import ACCENT
 from test_screen1 import (
-    APP, CHANGE_BOX, _element_text, _leaves, chart_labels, charts, page_text,
+    APP, CHANGE_BOX, _decode, _element_text, _leaves, chart_labels, charts, page_text,
     shows_count, shows_money, shows_percent,
 )
+from test_screen2 import assert_trend_axis_stops_at
+from test_hhi import _expected as expected_hhi
 from test_supply_at_risk import _plants, _raw
 
 SCREEN = "3 Suppliers"  # the Screen menu option, as mockup.py names it
@@ -286,6 +289,50 @@ def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():
     rest = page_text(at, skip_change_box=True)
     cited = re.findall(r"\$\d[\d,]*(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?%|\b\d[\d,]* of \d[\d,]*\b", box)
     assert any(c in rest for c in cited), f"the box cites none of the screen's figures: {cited}"
+
+
+# ------------------------------------------- Issue #97: a one-year trend
+
+
+def test_ac20_one_year_trend_shows_a_point_for_each_fuel(engine):
+    """With Year = 2015 there is no line to draw, so each labeled fuel needs a
+    visible point, at the score rebuilt from raw deliveries."""
+    at = open_screen(year="2015")
+    want = expected_hhi(engine, 2015, 2015)
+    traces = {t["name"]: t for fig in charts(at) for t in fig.get("data", [])
+              if "lines" in str(t.get("mode", ""))}
+    assert {"Coal", "Natural gas", "Petroleum"} <= set(traces), (
+        f"the 2015 trend does not name coal, gas and petroleum; got {set(traces)}"
+    )
+    for name, trace in traces.items():
+        assert "markers" in trace["mode"], f"{name} has a label but no visible point in 2015"
+        score = want[(2015, FUEL_CODES[name])][0]
+        assert _decode(trace["x"]) == [2015]
+        assert _decode(trace["y"]) == pytest.approx([score], abs=1e-6)
+
+
+def test_ac21_trend_year_axis_ends_at_the_last_year_shown():
+    """Screen 3's year axis stops at 2024, with no empty next year (review of #96)."""
+    assert_trend_axis_stops_at(open_screen(), 2024)
+
+
+def test_issue97_one_year_trend_highlights_the_highest_score_shown(engine):
+    """In 2015 nothing has risen yet, so amber goes to the highest score on the
+    chart (review of #99)."""
+    want = expected_hhi(engine, 2015, 2015)
+    highest = max(("Coal", "Natural gas", "Petroleum"),
+                  key=lambda name: want[(2015, FUEL_CODES[name])][0])
+    amber = [t["name"] for fig in charts(open_screen(year="2015")) for t in fig.get("data", [])
+             if "markers" in str(t.get("mode", ""))
+             and t.get("line", {}).get("color") == ACCENT]
+    assert amber == [highest]
+
+
+def test_issue97_one_year_headline_names_the_year_once():
+    """With Year = 2015 the page says "2015", not "2015–2015" (review of #99)."""
+    text = page_text(open_screen(year="2015"))
+    assert "2015, all states" in text
+    assert "2015–2015" not in text
 
 
 # ---------------------------------------------------------------- Issue #87: every tile has a comparison

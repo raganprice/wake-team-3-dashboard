@@ -389,6 +389,8 @@ def trend_line(
                 showarrow=False, xanchor="left", xshift=8, yshift=placed - at,
                 font={"color": color, "size": 14},
             )
+    if data[date].nunique() == 1:  # one date: a line has nothing to join, so show points
+        fig.update_traces(mode="lines+markers", marker={"size": 10})
     fig.update_xaxes(title=None, showgrid=False)
     fig.update_yaxes(title=None, tickformat=d3, gridcolor=GRID)
     if pd.api.types.is_integer_dtype(data[date]):  # years: whole numbers only

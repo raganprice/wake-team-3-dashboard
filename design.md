@@ -43,10 +43,10 @@ All numbers are 2024 with no filter, from the acceptance criteria in `spec.md`.
 |---|---|
 | 1 | Spend $53.889B · energy 20.891B MMBtu · $2.699 per MMBtu · energy with no cost reported 4.4% (each against last year) |
 | 2 | Gas share 67.9% (41.1% in 2015) · coal share 31.8% (57.9%) · blended $2.699 ($2.669) · states where gas leads coal 33 (19 in 2015) |
-| 3 | Top-5 share 16.05% · Unattributed 9.3% · plants relying on one supplier 1,046 of 1,192 · concentration up since 2015 in 4 of 4 fuels |
+| 3 | Top-5 share 16.05% (16.28% in 2023) · Unattributed 9.3% (8.2%) · plants relying on one supplier 1,046 of 1,192 (-45 vs 2023) · named suppliers 684 (910 in 2015) |
 | 4 | Contract costlier in 31 of 62 comparisons · estimated saving $153.6M (2024) · $2,310.5M over 10 years · coal spot swing 22.9% vs. 6.4% on contract |
-| 5 | Customer price +20.4% · fuel cost +1.1% · fell together in 44.8% of years · 33 of 46 states move together |
-| 6 | Total $53.889B · about $56.658B all-in (estimate) · unpriced deliveries about $2,769M (estimate) · Unattributed spend $4.963B |
+| 5 | Customer price +20.4% · fuel cost +1.1% (both vs 2015) · fell together in 44.8% of years (vs 22.0% when fuel cost rose); a chosen state adds its move-together score against the middle scored state's (TX 0.49 vs 0.43) |
+| 6 | Total $53.889B ($64.715B in 2023) · about $56.658B all-in, estimate ($68.104B) · unpriced deliveries about $2,769M, estimate ($3,388.5M) · Unattributed spend $4.963B ($5.899B) |
 
 ### Drawings
 
@@ -167,8 +167,9 @@ State       [All    v]      | [Gas leads coal in 33 states vs 19]
 SIDEBAR                     | Concentration rose for all four fuels since 2015, and 1,046 of
 Year        [2024 v]        | 1,192 plant-and-fuel pairs get more than half from one supplier.
 State       [All    v]      |
-Fuel        [All    v]      | [Top-5 share 16.05%] [Unattributed 9.3%] [1,046 of 1,192 single-
-[ ] Same months, same plants| supplier] [Up in 4 of 4 fuels]
+Fuel        [All    v]      | [Top-5 share 16.05%, down from 16.28% in 2023] [Unattributed 9.3%,
+[ ] Same months, same plants| up from 8.2%] [1,046 of 1,192 single-supplier, -45 vs 2023]
+                            | [Named suppliers 684, down from 910 in 2015]
                             |
                             | The top 5 named suppliers hold 16.05%, led by Peabody (5.22%)
                             |   Q7 · percentage bars, top 10 · "Unattributed spot gas 9.3%"
@@ -223,9 +224,12 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
 SIDEBAR                     | Nationally, customer prices rose 20.4% since 2015 while fuel cost
 Start year  [2015 v]        | rose 1.1%; the two have moved apart (association only).
 End year    [2024 v]        |
-State       [All    v]      | [Customer price per MWh (national average) $124.58 +20.4%]
-Customer    [All    v]      | [Fuel cost per MMBtu (national average) $2.699 +1.1%]
-                            | [Fell together, all states 44.8%] [33 of 46 scored states move together]
+State       [All    v]      | [Customer price per MWh (national average) $124.58 +20.4% vs 2015]
+Customer    [All    v]      | [Fuel cost per MMBtu (national average) $2.699 +1.1% vs 2015]
+                            | [Fell together, all states 44.8% vs 22.0% when fuel cost rose]
+                            | (a chosen state adds [Move-together score 0.49 vs 0.43 for the
+                            |  middle scored state]; "33 of 46" has no fair comparison, so it
+                            |  leads the Move together tab's label instead of a tile, #87)
   class                     |
                             | In the middle state of the 47, the customer price index reached
                             |   121.4 against 104.2 for fuel cost
@@ -253,8 +257,8 @@ Customer    [All    v]      | [Fuel cost per MMBtu (national average) $2.699 +1.
 SIDEBAR                     | The dashboard's 2024 fuel spend is $53.889B; deliveries with no
 Year        [2024 v]        | cost reported would add about $2.8B (estimate).
 State       [All    v]      |
-Fuel        [All    v]      | [Total $53.889B] [~$56.658B all-in, est.] [Unpriced ~$2,769M, est.]
-[ ] Same months, same plants| [Unattributed spend $4.963B]
+Fuel        [All    v]      | [Total $53.889B, -16.7% vs 2023] [~$56.658B all-in, est., -16.8%]
+[ ] Same months, same plants| [Unpriced ~$2,769M, est., -18.3%] [Unattributed spend $4.963B, -15.9%]
                             |
                             | Compare $53.889B with Finance's figure for the same scope
                             |   Q16 · tiles · note: "Finance's number is not available to
@@ -294,7 +298,9 @@ change, with this file updated in the same commit.
 
 - Each screen opens with one sentence stating the main takeaway, then a row
   of three or four headline numbers (`charts.kpi_row`), each shown against a
-  comparison: last year, a target, or the average.
+  comparison: last year, a target, or the average. A number with no fair
+  comparison is replaced or dropped, not kept bare; when the year has none
+  (2015 is the first year, 2025 is partial), the tile says so (#87).
 - Then one section per framed question, in the order the stakeholder's
   decision needs them, each in its own tab (`question_tabs` in
   `streamlit_app.py`) whose label carries the section's key number. The

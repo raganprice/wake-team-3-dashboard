@@ -469,3 +469,42 @@ def test_ac41_missing_data_line_names_the_tab():
     assert re.search(r"What can't be known[^\n]*\btab\b", line), (
         f"the missing-data line does not name the What can't be known tab: {line!r}"
     )
+
+
+# ---------------------------------------------------------------- Issue #87: every tile has a comparison
+# design.md Style rules: each headline number is shown against a comparison.
+# Each of the four tiles is set against the year before, under the same
+# filters; the year-before figures reconcile here to test_bridge.py's
+# independent rebuild. 2015 has no year before, and 2025 is partial, so
+# their tiles say why they carry no comparison.
+
+HEADLINE_TILES = ["Dashboard total", "All-in total (estimate)",
+                  "Unpriced deliveries (estimate)", "Unattributed supplier spend"]
+
+
+@pytest.mark.parametrize("state", ["All", "TX"])
+def test_ac39_tiles_have_comparison(raw, state):  # noqa: F811
+    where = None if state == "All" else state
+    before = _scope(raw, 2023, where, None)
+    spend, estimate = before["cost"].sum(), before["estimate"].sum()
+    unattributed = _want_lines(raw, 2023, where, None)["unattributed"][2]
+    at = open_screen(state=state)
+    want = {
+        "Dashboard total": (spend / 1e9, "B", 3),
+        "All-in total (estimate)": ((spend + estimate) / 1e9, "B", 3),
+        "Unpriced deliveries (estimate)": (estimate / 1e6, "M", 1),
+        "Unattributed supplier spend": (unattributed / 1e9, "B", 3),
+    }
+    for label, (amount, unit, decimals) in want.items():
+        delta = (tile(at, label).delta or "").replace("\$", "$")
+        assert "2023" in delta, f"{label}: not compared with 2023: {delta!r}"
+        assert shows_money(delta, amount, unit, decimals), (
+            f"{label}: 2023's {amount:,.{decimals}f}{unit} not shown: {delta!r}"
+        )
+
+
+@pytest.mark.parametrize("year, why", [("2015", "first year"), (PARTIAL, PARTIAL_LABEL)])
+def test_ac39_tiles_without_a_comparison_say_why(year, why):
+    at = open_screen(year=year)
+    silent = [label for label in HEADLINE_TILES if why not in (tile(at, label).delta or "")]
+    assert not silent, f"{year}: tiles that do not say why they have no comparison: {silent}"

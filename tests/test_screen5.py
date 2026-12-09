@@ -408,3 +408,72 @@ def test_ac42_change_box_quotes_national_figures():
     assert re.search(r"national", box, re.IGNORECASE), (
         f"the change box does not say its figures are national: {box!r}"
     )
+
+
+# ---------------------------------------------------------------- Issue #87: every tile has a comparison
+# design.md Style rules: each headline number is shown against a comparison.
+# The fall-together rate is set against how often customer price fell when
+# fuel cost rose; "33 of 46 states move together" has no fair comparison, so
+# its tile goes (the count stays in the Move together tab's label). A chosen
+# state's move-together score is set against the middle scored state's.
+
+FALL_TILE = "Fell together"
+
+
+def fall_tile(at):
+    found = [m for m in at.metric if m.label.startswith(FALL_TILE)]
+    assert len(found) == 1, f"expected one '{FALL_TILE}' tile, got {[m.label for m in at.metric]}"
+    return found[0]
+
+
+def _rise_years(engine):
+    """Years fuel cost rose, and of those the years customer price fell, by LAG in SQL."""
+    want = read_sql(engine, _state_years() + """
+        SELECT COUNT(*) FILTER (WHERE df > 0) AS fuel_rises,
+               COUNT(*) FILTER (WHERE df > 0 AND dp < 0) AS price_falls
+        FROM d
+    """).iloc[0]
+    return int(want["fuel_rises"]), int(want["price_falls"])
+
+
+def test_ac35_rise_years_reconcile_to_independent_sql(engine):
+    rises, falls = _rise_years(engine)
+    got = metrics.fall_together(engine, 2015, 2024)
+    assert int(got["fuel_rises"].sum()) == rises
+    assert int(got["price_falls_on_rise"].sum()) == falls
+    delta = fall_tile(open_screen()).delta or ""
+    assert re.search(rf"\b{falls}\b[^\n]*\b{rises}\b", delta), (
+        f"the fall-together tile does not compare with {falls} of {rises} fuel-cost rises: {delta!r}"
+    )
+    assert shows_percent(delta, 100 * falls / rises), f"{falls / rises:.1%} not shown: {delta!r}"
+
+
+def test_ac35_tiles_have_comparison():
+    at = open_screen()
+    blank = [m.label for m in at.metric if not (m.delta or "").strip()]
+    assert not blank, f"tiles with no comparison: {blank}"
+    assert not [m.label for m in at.metric if "Scored states" in m.label], (
+        "the '33 of 46 states' tile has no fair comparison: drop it"
+    )
+    assert len(at.metric) >= 3, "the row needs three or four headline numbers"
+    tile = fall_tile(at)
+    assert shows_percent(tile.value, 44.8), tile.value
+    assert "rose" in tile.delta and shows_percent(tile.delta, 22.0), tile.delta
+    assert re.search(r"\b42 of 191\b", tile.delta), tile.delta
+
+
+def test_ac34_state_score_against_the_middle_scored_state(engine):
+    """TX's score tile sets it against the median of every scored state's
+    score, taken here with Postgres corr() and percentile_cont."""
+    want = read_sql(engine, _state_years() + """
+        , s AS (SELECT state, corr(df, dp) AS r FROM d WHERE df IS NOT NULL GROUP BY state)
+        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY r)::float8 AS middle,
+               MAX(r) FILTER (WHERE state = 'TX')::float8 AS tx
+        FROM s WHERE r IS NOT NULL
+    """).iloc[0]
+    at = open_screen(state="TX")
+    blank = [m.label for m in at.metric if not (m.delta or "").strip()]
+    assert not blank, f"TX: tiles with no comparison: {blank}"
+    tile = next(m for m in at.metric if m.label.startswith("Move-together score"))
+    assert shows_score(tile.value, float(want["tx"])), tile.value
+    assert "middle" in tile.delta and shows_score(tile.delta, float(want["middle"])), tile.delta

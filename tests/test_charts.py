@@ -112,7 +112,7 @@ def test_kpi_row_shows_each_tile_with_its_comparison():
 
     app = AppTest.from_function(page).run()
     assert [m.value for m in app.metric] == ["$2,329", "59"]
-    assert app.metric[0].delta == "+$13 vs last year"
+    assert app.metric[0].delta == r"+\$13 vs last year"
 
 
 def test_kpi_row_shortens_large_values_and_their_comparison():
@@ -124,7 +124,7 @@ def test_kpi_row_shortens_large_values_and_their_comparison():
 
     app = AppTest.from_function(page).run()
     assert app.metric[0].value == "$53.9B"
-    assert app.metric[0].delta == "-$4.1B vs 2023"
+    assert app.metric[0].delta == r"-\$4.1B vs 2023"
 
 
 # ------------------------------------------- Issue #80: tiles show in full

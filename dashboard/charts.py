@@ -268,8 +268,9 @@ def kpi_row(tiles: list[dict]) -> None:
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         if tile["kind"] == "text":
-            column.metric(tile["label"], tile["value"], tile.get("delta"), delta_color="off",
-                          delta_arrow=tile.get("arrow", "auto"))
+            written = tile.get("delta")
+            column.metric(tile["label"], tile["value"], safe(written) if written else written,
+                          delta_color="off", delta_arrow=tile.get("arrow", "auto"))
             continue
         delta, arrow = None, "auto"
         if tile.get("was") is not None:
@@ -290,8 +291,8 @@ def kpi_row(tiles: list[dict]) -> None:
             if tile.get("versus"):
                 delta += f" {tile['versus']}"
         # Comparisons stay neutral gray: color is kept for the accent and for a loss.
-        column.metric(tile["label"], fmt(tile["value"], tile["kind"]), delta, delta_color="off",
-                      delta_arrow=arrow)
+        column.metric(tile["label"], fmt(tile["value"], tile["kind"]),
+                      safe(delta) if delta else delta, delta_color="off", delta_arrow=arrow)
 
 
 def ranked_bar(

@@ -996,6 +996,7 @@ def concentration_section(trend, by_fuel, now, base, fewer, year, state, fuel) -
     named suppliers fell.
     """
     since = year > FIRST_YEAR
+    years = f"{FIRST_YEAR}–{year}" if since else f"{year}"
     named = now["n_suppliers"].astype(int)
     most = now["hhi"].idxmax()
     n, score = named[most], now.at[most, "hhi"]
@@ -1005,7 +1006,7 @@ def concentration_section(trend, by_fuel, now, base, fewer, year, state, fuel) -
         f"{FUEL_NAME[most]} {lead_words} (score {score:,.0f})",
         "Concentration score (HHI): the sum of each named supplier's squared share of "
         "that fuel's named energy, from 0 to 10,000; higher means fewer, larger "
-        f"suppliers. Unattributed is excluded. {FIRST_YEAR}–{year}, "
+        f"suppliers. Unattributed is excluded. {years}, "
         f"{state or 'all states'}.",
     )
     # Petroleum coke's score would flatten the other lines: with all fuels
@@ -1018,8 +1019,10 @@ def concentration_section(trend, by_fuel, now, base, fewer, year, state, fuel) -
                    f"not the chart, which runs {FIRST_YEAR}–{LAST_FULL_YEAR}.")
     if len(lines):
         lines = lines.assign(name=lines["fuel"].map(FUEL_NAME))
-        rise = (now["hhi"] - base["hhi"]).reindex(lines["fuel"].unique()).dropna()
-        focus = FUEL_NAME[rise.idxmax()] if len(rise) else None
+        # Amber: the fuel whose score rose most, or with one year, the highest score.
+        rank = now["hhi"] - base["hhi"] if since else now["hhi"]
+        rank = rank.reindex(lines["fuel"].unique()).dropna()
+        focus = FUEL_NAME[rank.idxmax()] if len(rank) else None
         charts.show(charts.trend_line(lines, "year", "hhi", kind="count",
                                       series="name", highlight=focus))
         if not fuel and "petroleum_coke" in now.index:

@@ -333,3 +333,69 @@ def test_issue97_one_year_headline_names_the_year_once():
     text = page_text(open_screen(year="2015"))
     assert "2015, all states" in text
     assert "2015–2015" not in text
+
+
+# ---------------------------------------------------------------- Issue #87: every tile has a comparison
+# design.md Style rules: each headline number is shown against a comparison
+# (last year, a target, or the average). "Concentration up since 2015: 4 of 4
+# fuels" carried none, so it is replaced by the number of named suppliers
+# against 2015, the count AC-21's note is about (coal 362 → 178).
+
+HEADLINE_TILES = 4  # the row under the takeaway; any same-months tiles come after it
+
+
+def headline_tiles(at) -> list:
+    return list(at.metric)[:HEADLINE_TILES]
+
+
+def _named_suppliers(engine, year: int, state=None, fuel=None) -> int:
+    """Named suppliers, all fuels together, by another road: a date range in SQL,
+    names tidied and counted in Python (as test_hhi.py does), Unattributed left out."""
+    from test_hhi import UNATTRIBUTED as VARIOUS, _tidy
+    names = metrics.read_sql(
+        engine,
+        """
+        SELECT DISTINCT supplier_name FROM fuel_receipt
+        WHERE report_date >= make_date(:y, 1, 1) AND report_date < make_date(:y + 1, 1, 1)
+          AND fuel_group_code IS NOT NULL AND supplier_name IS NOT NULL
+          AND (CAST(:state AS text) IS NULL OR state = :state)
+          AND (CAST(:fuel AS text) IS NULL OR fuel_group_code = :fuel)
+        """,
+        {"y": year, "state": state, "fuel": fuel},
+    )["supplier_name"]
+    return names[names.str.lower() != VARIOUS].map(_tidy).nunique()
+
+
+@pytest.mark.parametrize("year, state, fuel", [(2024, None, None), (2015, None, None),
+                                               (2024, "TX", None), (2024, None, "coal")])
+def test_ac21_named_suppliers_reconcile_to_independent_sql(engine, year, state, fuel):
+    got = metrics.named_suppliers(engine, year, state, fuel)
+    assert got == _named_suppliers(engine, year, state, fuel)
+
+
+@pytest.mark.parametrize("fuel, now, then", [("All", None, None), ("Coal", 178, 362)])
+def test_ac21_named_suppliers_tile_against_2015(engine, fuel, now, then):
+    code = FUEL_CODES.get(fuel)
+    now = now or _named_suppliers(engine, 2024, None, code)
+    then = then or _named_suppliers(engine, 2015, None, code)
+    tile = next((m for m in open_screen(fuel=fuel).metric if m.label == "Named suppliers"), None)
+    assert tile is not None, "no 'Named suppliers' tile"
+    assert tile.value == f"{now:,}", f"named suppliers read {tile.value}, want {now:,}"
+    assert tile.delta == f"down from {then:,} in 2015", tile.delta
+
+
+def test_ac21_tiles_have_comparison():
+    tiles = headline_tiles(open_screen())
+    assert not [m.label for m in tiles if m.label.startswith("Concentration up")], (
+        "the 'Concentration up since 2015' tile has no comparison: replace it"
+    )
+    blank = [m.label for m in tiles if not (m.delta or "").strip()]
+    assert not blank, f"tiles with no comparison: {blank}"
+
+
+@pytest.mark.parametrize("year, why", [("2015", "first year"), ("2025 (Partial: Jan–Nov, preliminary)",
+                                                                "Partial: Jan–Nov")])
+def test_ac21_tiles_without_a_comparison_say_why(year, why):
+    tiles = headline_tiles(open_screen(year=year))
+    silent = [m.label for m in tiles if why not in (m.delta or "")]
+    assert not silent, f"{year}: tiles that do not say why they have no comparison: {silent}"

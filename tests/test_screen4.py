@@ -23,6 +23,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard import metrics
+from dashboard.charts import ACCENT, NEUTRAL
 from dashboard.metrics import read_sql
 from test_contract_spot_gap import _raw as _raw_gaps
 from test_screen1 import (
@@ -178,6 +179,21 @@ def test_ac25_contract_spot_and_tolling_price_by_fuel_2024():
     text = page_text(at).lower()
     assert re.search(r"(all four fuels|every fuel)", text), "'contract costs more for every fuel'"
     assert re.search(r"(under|less than) (a|one) cent", text), "gas 'by under a cent' not said"
+
+
+def test_ac25_gas_keeps_its_color():
+    """Issue #88, design.md Color: gas is amber on Screens 1-2, so it is amber on the
+    gap-by-fuel bars too, and no other fuel takes the amber."""
+    at = open_screen()
+    for fig in charts(at):
+        for trace in fig.get("data", []):
+            names = [str(n) for n in _decode(trace.get("y"))]
+            if trace.get("type") == "bar" and "Natural gas" in names:
+                colors = dict(zip(names, trace["marker"]["color"]))
+                assert colors == {name: ACCENT if name == "Natural gas" else NEUTRAL
+                                  for name in FUEL_NAMES.values()}
+                return
+    pytest.fail("no bar chart has a bar for natural gas")
 
 
 def test_ac26_years_contract_was_cheaper_than_spot_2015_to_2024():

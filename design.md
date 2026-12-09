@@ -198,7 +198,7 @@ Fuel        [All    v]      | [Contract costlier 31 of 62] [Saving $153.6M] [$2,
 [ ] Same months, same plants| years] [Coal spot swing 22.9% vs 6.4%]
                             |
                             | Contract cost more than spot for every fuel; gas by under a cent
-                            |   Q10 · ranked bars of contract-minus-spot gap by fuel · table of
+                            |   Q10 · ranked bars of contract-minus-spot gap by fuel (gas amber) · table of
                             |         contract, spot, tolling · years contract was cheaper,
                             |         2015–2024, one line per fuel and tolling gas, under
                             |         the table · tolling and unknown-label notes
@@ -363,7 +363,8 @@ the chart with the team before building it, and add a row here.
   `#E3E9F2`. One accent, amber `#F5A623`, for what the headline is about;
   slate gray `#5C6B82` for everything else; red `#E5534B` only for a loss or
   a miss. Fonts: IBM Plex Sans, and IBM Plex Mono for numbers and labels.
-- A category keeps the same color on every chart.
+- A category keeps the same color on every chart: natural gas is amber on
+  Screen 4's gap bars, as on Screens 1–2.
 - Color never carries a meaning alone: the headline or a label says it too.
 - Nothing decorative on a chart: no 3-D, no background images, gridlines
   only where reading a value needs them. Decoration (power line, breaker

@@ -23,9 +23,11 @@ from streamlit.testing.v1 import AppTest
 
 from dashboard import metrics
 from test_screen1 import (
-    APP, CHANGE_BOX, _element_text, _leaves, chart_labels, charts, page_text,
+    APP, CHANGE_BOX, _decode, _element_text, _leaves, chart_labels, charts, page_text,
     shows_count, shows_money, shows_percent,
 )
+from test_screen2 import assert_trend_axis_stops_at
+from test_hhi import _expected as expected_hhi
 from test_supply_at_risk import _plants, _raw
 
 SCREEN = "3 Suppliers"  # the Screen menu option, as mockup.py names it
@@ -286,3 +288,28 @@ def test_ac42_screen_ends_with_change_box_citing_a_shown_figure():
     rest = page_text(at, skip_change_box=True)
     cited = re.findall(r"\$\d[\d,]*(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?%|\b\d[\d,]* of \d[\d,]*\b", box)
     assert any(c in rest for c in cited), f"the box cites none of the screen's figures: {cited}"
+
+
+# ------------------------------------------- Issue #97: a one-year trend
+
+
+def test_ac20_one_year_trend_shows_a_point_for_each_fuel(engine):
+    """With Year = 2015 there is no line to draw, so each labeled fuel needs a
+    visible point, at the score rebuilt from raw deliveries."""
+    at = open_screen(year="2015")
+    want = expected_hhi(engine, 2015, 2015)
+    traces = {t["name"]: t for fig in charts(at) for t in fig.get("data", [])
+              if "lines" in str(t.get("mode", ""))}
+    assert {"Coal", "Natural gas", "Petroleum"} <= set(traces), (
+        f"the 2015 trend does not name coal, gas and petroleum; got {set(traces)}"
+    )
+    for name, trace in traces.items():
+        assert "markers" in trace["mode"], f"{name} has a label but no visible point in 2015"
+        score = want[(2015, FUEL_CODES[name])][0]
+        assert _decode(trace["x"]) == [2015]
+        assert _decode(trace["y"]) == pytest.approx([score], abs=1e-6)
+
+
+def test_ac21_trend_year_axis_ends_at_the_last_year_shown():
+    """Screen 3's year axis stops at 2024, with no empty next year (review of #96)."""
+    assert_trend_axis_stops_at(open_screen(), 2024)

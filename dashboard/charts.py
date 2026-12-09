@@ -14,6 +14,8 @@ correlation from -1 to 1), "price" ($2.699, dollars per MMBtu to the three
 decimals spec.md checks).
 """
 
+import re
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -234,9 +236,10 @@ def exact(value, kind: str, unit: str) -> str:
 def safe(text: str | None) -> str | None:
     """Text with its dollar signs kept as dollars: Streamlit reads a pair of $ as math.
 
-    No text (a tile with no comparison) passes through as None.
+    No text (a tile with no comparison) passes through as None. A $ that is
+    already escaped stays as it is, so text escaped twice still reads right.
     """
-    return text.replace("$", r"\$") if text else text
+    return re.sub(r"(?<!\\)\$", r"\\$", text) if text else text
 
 
 def takeaway(text: str) -> None:

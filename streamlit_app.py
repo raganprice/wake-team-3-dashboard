@@ -1132,7 +1132,7 @@ def screen_suppliers() -> None:
         {"label": "Unattributed energy", "kind": "percent",
          "value": unattributed["unattributed_share"] or 0, "was": unattributed_was},
         # A plant burning two fuels counts once per fuel: the tile counts pairs.
-        {"label": "Plant-and-fuel pairs on one supplier", "kind": "text",
+        {"label": "Plant-fuel pairs, one supplier", "kind": "text",
          "value": f"{over:,} of {total_pairs:,}", "delta": single_delta},
         {"label": f"Concentration up since {FIRST_YEAR}", "kind": "text",
          "value": concentration_tile(rose, compared, since),
@@ -1872,7 +1872,7 @@ def screen_fuel_vs_price() -> None:
             tiles.append({"label": "Move-together score (-1 to 1)",
                           "value": score(mine.iloc[0]), "kind": "text"})
     elif len(scored):
-        tiles.append({"label": "Scored states that move together (positive score)", "kind": "text",
+        tiles.append({"label": "Scored states moving together", "kind": "text",
                       "value": f"{together} of {len(scored)}"})
     charts.kpi_row(tiles)
 

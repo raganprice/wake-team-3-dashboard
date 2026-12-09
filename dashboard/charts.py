@@ -231,9 +231,12 @@ def exact(value, kind: str, unit: str) -> str:
     return f"{sign}{dollar}{abs(float(value)) / div:,.{places}f}{unit}"
 
 
-def safe(text: str) -> str:
-    """Text with its dollar signs kept as dollars: Streamlit reads a pair of $ as math."""
-    return text.replace("$", r"\$")
+def safe(text: str | None) -> str | None:
+    """Text with its dollar signs kept as dollars: Streamlit reads a pair of $ as math.
+
+    No text (a tile with no comparison) passes through as None.
+    """
+    return text.replace("$", r"\$") if text else text
 
 
 def takeaway(text: str) -> None:
@@ -268,8 +271,7 @@ def kpi_row(tiles: list[dict]) -> None:
     """
     for column, tile in zip(st.columns(len(tiles)), tiles):
         if tile["kind"] == "text":
-            written = tile.get("delta")
-            column.metric(tile["label"], tile["value"], safe(written) if written else written,
+            column.metric(tile["label"], tile["value"], safe(tile.get("delta")),
                           delta_color="off", delta_arrow=tile.get("arrow", "auto"))
             continue
         delta, arrow = None, "auto"
@@ -292,7 +294,7 @@ def kpi_row(tiles: list[dict]) -> None:
                 delta += f" {tile['versus']}"
         # Comparisons stay neutral gray: color is kept for the accent and for a loss.
         column.metric(tile["label"], fmt(tile["value"], tile["kind"]),
-                      safe(delta) if delta else delta, delta_color="off", delta_arrow=arrow)
+                      safe(delta), delta_color="off", delta_arrow=arrow)
 
 
 def ranked_bar(

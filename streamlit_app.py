@@ -1155,7 +1155,7 @@ def screen_suppliers() -> None:
          "value": charts.exact(top5, "percent", ""), "delta": top5_delta, "arrow": top5_arrow},
         unattributed_tile,
         # A plant burning two fuels counts once per fuel: the tile counts pairs.
-        {"label": "Plant-and-fuel pairs on one supplier", "kind": "text",
+        {"label": "Plant-fuel pairs, one supplier", "kind": "text",
          "value": f"{over:,} of {total_pairs:,}", "delta": single_delta, "arrow": single_arrow},
         # A supplier of two fuels counts once.
         {"label": "Named suppliers", "kind": "text", "value": f"{named:,}",

@@ -161,6 +161,26 @@ CONTROL_ROOM_CSS = """
 def control_room() -> None:
     """Load the control room styles; call once per page, before any screen."""
     st.markdown(CONTROL_ROOM_CSS, unsafe_allow_html=True)
+    st.markdown(tile_wrap_css(), unsafe_allow_html=True)
+
+
+def tile_wrap_css() -> str:
+    """The style rules that show every tile's number and label in full.
+
+    Streamlit cuts a long tile value or label to one line ending in "…"
+    ("4 of 4 fu…", "ENERGY WITH NO COST REP…"). These rules let the text
+    inside each tile's value and label wrap onto a second line instead, with
+    nothing hidden. control_room() loads them on every page, the cover too.
+    """
+    return """<style>
+/* Reach every layer inside the value, label and comparison line: Streamlit
+   puts its one-line cut on an inner wrapper, not the part itself. */
+[data-testid="stMetricValue"] div, [data-testid="stMetricValue"] p,
+[data-testid="stMetricLabel"] div, [data-testid="stMetricLabel"] p,
+[data-testid="stMetricDelta"] div, [data-testid="stMetricDelta"] p {
+  white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; overflow-wrap: break-word; }
+</style>"""
 
 
 def circuit_label(number: int, name: str, move: str | None = None) -> None:
@@ -372,7 +392,10 @@ def trend_line(
     fig.update_xaxes(title=None, showgrid=False)
     fig.update_yaxes(title=None, tickformat=d3, gridcolor=GRID)
     if pd.api.types.is_integer_dtype(data[date]):  # years: whole numbers only
-        fig.update_xaxes(dtick=1, tickformat="d")
+        # A fixed range: left alone, the axis stretches to fit the line labels
+        # and shows an empty next year.
+        fig.update_xaxes(dtick=1, tickformat="d",
+                         range=[data[date].min() - 0.2, data[date].max() + 0.2])
     fig = _house(fig, height=320)
     if series is not None:
         fig.update_layout(margin={"r": 180})  # room for the line labels

@@ -350,6 +350,10 @@ the chart with the team before building it, and add a row here.
 - An exact figure never rounds away to zero: under 0.1B it is given in M
   (4.2M), under 1M as a plain number (498,235), never "0.000B" (review F13,
   #84).
+- Nothing on a tile is cut off: on every screen and the cover, a tile's
+  number and label show in full, wrapping onto a second line rather than
+  ending in "…". Labels stay short (about 30 characters at most) so most fit
+  on one line (Issue #80, from the dashboard review).
 - Tile comparisons are neutral gray, never green or red by default.
 - Bars start at zero.
 
